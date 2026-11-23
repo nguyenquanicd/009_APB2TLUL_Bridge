@@ -16,10 +16,10 @@
 
 ```sh
 make all                       # check + lint + sim + sim-narrow
-make check                     # rule check          -> sanity/rtl_check_report.md
-make lint                      # Verilator and slang -> sanity/lint_*.log
-make sim                       # testbench           -> sanity/sim_default.log
-make sim-narrow                # narrow configuration -> sanity/sim_narrow.log
+make check                     # rule check          -> verification/tests/sanity/rtl_check_report.md
+make lint                      # Verilator and slang -> verification/tests/sanity/lint_*.log
+make sim                       # testbench           -> verification/tests/sanity/sim_default.log
+make sim-narrow                # narrow configuration -> verification/tests/sanity/sim_narrow.log
 make sim SEED=7 N=2000         # another seed, more random transfers
 ```
 
