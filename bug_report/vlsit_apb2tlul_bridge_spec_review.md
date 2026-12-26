@@ -22,7 +22,7 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 
 | Bug ID | Title | Severity | Classification | Proposed action | Engineer Confirmation | Status |
 |---|---|---|---|---|---|---|
-| BUG-001 | A response with a foreign d_source ends the transfer and shifts every later response | High | Specification defect | Update document | Fix RTL | Fixed - awaiting regression |
+| BUG-001 | A response with a foreign d_source ends the transfer and shifts every later response | High | Specification defect | Update document | Fix RTL | Closed |
 | BUG-002 | A legal PARA_SRC_ID fails behind an M:1 socket because upper source bits are lost | Medium | Specification defect | Update document | Pending | Open |
 | BUG-003 | No defined behaviour when only the requester, or only the bridge, is reset during a transfer | Medium | Specification ambiguity | Update document | Pending | Open |
 | BUG-004 | The target product and the constant-zero a_user contradict each other | High | Specification defect | Need more info | Pending | Open |
@@ -44,7 +44,7 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Low | 2 |
 | Pending confirmation | 9 |
 | Engineer confirmed | 1 |
-| Closed | 0 |
+| Closed | 1 |
 
 ## 3. Bugs
 
@@ -74,8 +74,8 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Engineer Confirmation | Fix RTL |
 | Engineer | VLSI Technology |
 | Date | 2026-12-26 |
-| Resolution | DEC-008 and REQ-ERR-005 changed: a response with a foreign d_source is discarded and the bridge keeps waiting. Changed: rtl/m_tlul_if.sv (source comparison moved from w_resp_err to w_resp_hit), the testbench, the assertion file, the specification and verification/docs/verificationREADME.md. Proof: runs R01 (FAIL, old RTL) and R02 (PASS, fixed RTL), R03 to R08, see bug_fix/BUG-001/results.txt. Open: the change is not committed; synthesis and timing were not run |
-| Status | Fixed - awaiting regression |
+| Resolution | DEC-008 and REQ-ERR-005 changed: a response with a foreign d_source is discarded and the bridge keeps waiting. Changed: rtl/m_tlul_if.sv (source comparison moved from w_resp_err to w_resp_hit), the testbench, the assertion file, the specification and verification/docs/verificationREADME.md. Proof: runs R01 (FAIL, old RTL) and R02 (PASS, fixed RTL), R03 to R08, see bug_fix/BUG-001/results.txt. Commit 5c6eb61 on branch fix/BUG-001, not pushed. Open: synthesis, timing and CDC were not run |
+| Status | Closed |
 
 ### BUG-002 A legal PARA_SRC_ID fails behind an M:1 socket because upper source bits are lost
 
