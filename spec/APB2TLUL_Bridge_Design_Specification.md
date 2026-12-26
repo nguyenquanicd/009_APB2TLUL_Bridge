@@ -332,6 +332,20 @@ Signal types: a level is held until it is acknowledged or changed; the only puls
 
 Every flip-flop has the asynchronous reset (DEC-013): both FSM state registers, reg_a_valid, reg_d_ready, reg_pready, reg_pslverr and reg_prdata, and also the payload registers reg_a_rd, reg_a_addr and reg_a_data. All are reset to 0, so every flop-driven output is defined after reset: o_tlul_a_opcode = 3'b000, o_tlul_a_address = 0 and o_tlul_a_data = 0 while o_tlul_a_valid = 0. reg_d_ready is cleared by reset and its D input is 1, so o_tlul_d_ready becomes 1 at the first clock edge after reset release (DEC-010). A transfer in progress when the reset asserts is abandoned; the SoC resets the APB Requester and the TL-UL device together with the bridge (DEP-002).
 
+**Reset of the whole path (mandatory for the integrator, DEP-002, DEC-016).** The bridge, the APB Requester and everything on the TL-UL side that can hold a request or a response (fabric and device) form one reset group. A watchdog or debug reset shall also reset the whole group, never one member alone:
+
+1. Assert the reset of all members, so that there is a time in which all of them are in reset.
+2. Keep it asserted for the time that the SoC needs (DEP-002).
+3. Release it synchronously to i_clk_core, for all members in the same cycle, or for the APB Requester last.
+
+The RTL does not detect a partial reset. Its effect, and the check of the verification source set that reports it in simulation, are:
+
+| Reset applied to | Effect | Reported by |
+|---|---|---|
+| APB Requester only | The bridge stays in ENUM_ST_BUSY; the next transfer is not sent, but it is completed with the old response and PSLVERR = 0. A write is lost, a read gets old data | SVA-011 |
+| Bridge only | The Requester stays in its Access phase and never gets PREADY | SVA-012 |
+| Bridge and Requester, not the TL-UL side | The old response is discarded when it arrives before a new request is accepted; after that it completes the new transfer with old data | A response with no request: TL-10 of the checker. A response after a new request: not detectable at the ports |
+
 ### 7.4 Power intent (if applicable)
 
 **Not required (confirmed by user, 2026-10-18):** the IP is in the always-on domain of the SoC and has no isolation, retention or power sequencing of its own.
@@ -489,7 +503,7 @@ There is no arbitration and no buffer: one request is outstanding. The earliest 
 | ERR-003 | i_tlul_d_error = 1 on the accepted response | PSLVERR = 1, PRDATA = 0, with PREADY | None | Same | Same |
 | ERR-004 | d_opcode not equal to the expected opcode | Same as ERR-003 | None | Same | Same |
 | ERR-005 | d_source not equal to PARA_SRC_ID | None: the response is discarded and the APB transfer goes on waiting | None | The own response of the request completes the transfer. If the device corrupted the d_source of that response, ERR-006 applies | Same |
-| ERR-006 | No response with d_source = PARA_SRC_ID ever arrives | The APB Requester waits (no PREADY) | None | Handled by the SoC watchdog (DEC-003); reset of the bridge, the Requester and the device recovers | Reset abandons the transfer |
+| ERR-006 | No response with d_source = PARA_SRC_ID ever arrives | The APB Requester waits (no PREADY) | None | Handled by the SoC watchdog (DEC-003); reset of the bridge, the Requester and the device together recovers (section 7.3) | Reset abandons the transfer |
 
 All errors reported to the APB side (ERR-001 to ERR-004) give the same result, PSLVERR = 1 with PRDATA = 0, so no priority between them is needed. A write that gets PSLVERR from the device may or may not have updated the device (REF-001 3.4). The bridge keeps no sticky error flag in the RTL: errors are visible only on PSLVERR. For simulation, the verification source set holds a sticky counter of the error kinds (DEC-009), so the RTL carries no dead logic.
 
@@ -586,6 +600,8 @@ Block-level simulation with directed tests and constrained-random traffic (decis
 | SVA-008 | o_tlul_a_valid rises in the cycle after a legal Setup phase | REQ-FUNC-001 | Verification source set | Never fails |
 | SVA-009 | An orphan response never changes o_apb_pready, o_apb_prdata or o_apb_pslverr | REQ-FUNC-007 | Verification source set | Never fails |
 | SVA-010 | A cycle with i_apb_psel = 1 and i_apb_penable = 0 while the APB FSM is idle is followed in the next cycle by o_tlul_a_valid = 1 (legal request) or by o_apb_pready = 1 (illegal request), also when the cycle directly follows a PREADY cycle | REQ-FUNC-008 | Verification source set | Never fails |
+| SVA-011 | i_apb_psel and i_apb_penable stay 1 from the first Access cycle until o_apb_pready = 1, and a Setup cycle is followed by an Access cycle (checks APB-02 and APB-03) | ASM-001, DEP-002 | Verification source set; bind it in the SoC simulation too | Never fails |
+| SVA-012 | No Access phase (i_apb_psel = 1 and i_apb_penable = 1) in the first cycle after reset release (check APB-15) | ASM-001, DEP-002 | Verification source set; bind it in the SoC simulation too | Never fails |
 | COV-001 | All 16 PSTRB values on writes, reads with PSTRB = 0 and non-zero | REQ-FUNC-002, REQ-ERR-001 | Verification source set | All bins hit |
 | COV-002 | Error kinds: d_error, wrong opcode, foreign source discarded, illegal strobe, misaligned address, on read and write | REQ-ERR-001 to REQ-ERR-005 | Verification source set | All bins hit |
 | COV-003 | a_ready wait cycles (0 to 8) and d_valid delay (0 to 6, and same-cycle) | REQ-PERF-001, REQ-PERF-002 | Verification source set | All bins hit |
@@ -726,8 +742,9 @@ The SDC delivered with the IP is the executable form of the tables below. The So
 | DEC-013 | Decision | All flip-flops, including the payload registers reg_a_rd, reg_a_addr and reg_a_data, are reset to 0 | Every flop-driven output is defined after reset; costs about 66 resettable flops instead of plain flops | Confirmed by the designer, 2026-10-18 |
 | DEC-014 | Decision | The Setup phase is recognized by the levels i_apb_psel = 1 and i_apb_penable = 0, never by an edge of i_apb_psel, so back-to-back transfers with i_apb_psel held high are supported with no added idle cycle | Section 5.3; REQ-FUNC-008 | Requested and confirmed by the designer, 2026-10-18 |
 | DEC-015 | Decision | PARA_SRC_ID is limited to the source bits that survive the fabric; 0 is recommended. The RTL is not changed | Section 8; closes BUG-002 | Confirmed by the designer, 2026-12-26 |
+| DEC-016 | Decision | The APB Requester, the bridge and the TL-UL side are always reset together. The bridge has no abort or drain logic for a partial reset | Section 7.3; the SoC never resets the Requester alone; closes BUG-003 | Confirmed by the designer, 2026-12-26 |
 | DEP-001 | Dependency | A TL-UL fabric or device that follows REF-002 and REF-005 | Interface behavior | Integration |
-| DEP-002 | Dependency | A reset controller that releases the reset synchronously to i_clk_core and resets the APB Requester and the TL-UL device together with the bridge. REF-002 notes that TileLink 1.7.1 asks hosts to hold valid low for 100 cycles in reset; the bridge drives valid low while reset is asserted, the length is set by the SoC | REQ-RESET-001, REQ-RESET-002 | Integration |
+| DEP-002 | Dependency | A reset controller that releases the reset synchronously to i_clk_core and resets the APB Requester and the TL-UL side (fabric and device) together with the bridge, in the sequence of section 7.3; this is mandatory. REF-002 notes that TileLink 1.7.1 asks hosts to hold valid low for 100 cycles in reset; the bridge drives valid low while reset is asserted, the length is set by the SoC | REQ-RESET-001, REQ-RESET-002 | Integration |
 | DEP-003 | Dependency | The integrator counts the source bits N that the M:1 sockets between the bridge and the device add, and keeps PARA_SRC_ID below 2^(PARA_SRC_W - N) | A larger value hangs every legal access (section 8, ERR-006) | Integration |
 | TBD-001 | Open decision | Layout and width of a_user: REF-002 describes instr_type, cmd_intg and data_intg in text but shows a struct with parity fields | PARA_A_USER_W (default 1); the bridge drives zero either way | Needs the integration project's tl_a_user_t |
 | TBD-002 | Open decision | Frequency, area and power targets depend on library and corner | Section 13 goals | Needs the integrator |

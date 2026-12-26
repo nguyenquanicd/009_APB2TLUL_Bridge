@@ -1,0 +1,30 @@
+BUG-003 results, 2026-12-26, Icarus Verilog, RTL unchanged. Testbench: tb_reset.sv in this folder.
+0 = all reset together, 1 = Requester alone in Access, 2 = Requester alone after Setup, 3 = bridge alone,
+4 = TL-UL side not reset, old response while idle, 5 = the same, old response after a new request.
+Before the change the checker had 36 checks and case 3 gave 0 failures; APB-15 was added for it.
+Case 5 cannot be detected at the ports; only the reset sequence of section 7.3 prevents it.
+
+  read 0x20: PREADY=1 PSLVERR=0 PRDATA=bbbb0020 (right value bbbb0020)
+CASE 0: checker failures 0
+ASSERT FAIL @95000: APB-03 Access holds until PREADY (3.1, 4.1)
+ASSERT FAIL @135000: CROSS-03 a legal APB request becomes the matching TL-UL request
+  read 0x20: PREADY=1 PSLVERR=0 PRDATA=aaaa0010 (right value bbbb0020)
+CASE 1: checker failures 2
+ASSERT FAIL @65000: APB-02 Setup lasts one cycle, then Access (4.1)
+ASSERT FAIL @105000: APB-09 BRIDGE: PREADY only in the Access phase (REQ-IF-004)
+CASE 2: checker failures 2
+ASSERT FAIL @115000: APB-15 no Access phase in the first cycle after reset (DEP-002)
+  PREADY after bridge reset: 0
+CASE 3: checker failures 1
+ASSERT FAIL @145000: TL-10 respMustHaveReq: a response needs an accepted request
+CASE 4: checker failures 1
+  read 0x20: PREADY=1 PSLVERR=0 PRDATA=aaaa0010 (right value bbbb0020)
+CASE 5: checker failures 0
+
+TB PASS: apb_tlul_bridge, 994 TL-UL requests, 37 protocol assertions, ADDR_W=32 SRC_W=8 SRC_ID=0
+TB PASS: apb_tlul_bridge, 496 TL-UL requests, 37 protocol assertions, ADDR_W=16 SRC_W=1 SRC_ID=1
+TB PASS: apb_tlul_bridge, 994 TL-UL requests, 37 protocol assertions, ADDR_W=32 SRC_W=8 SRC_ID=90
+ALL CHECKS PASSED (results in verification/tests/sanity/)
+TB PASS: apb_tlul_bridge, 1781 TL-UL requests, 37 protocol assertions, ADDR_W=16 SRC_W=1 SRC_ID=1
+TB PASS: apb_tlul_bridge, 2292 TL-UL requests, 37 protocol assertions, ADDR_W=32 SRC_W=8 SRC_ID=90
+TB PASS: apb_tlul_bridge, 2292 TL-UL requests, 37 protocol assertions, ADDR_W=32 SRC_W=8 SRC_ID=0

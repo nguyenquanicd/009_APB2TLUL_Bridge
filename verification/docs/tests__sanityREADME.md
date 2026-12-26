@@ -9,7 +9,7 @@
 | `rtl_check_report.md` | `make check` | VLSIT RTL rule check (rule file v2, skill `vlsit-rtl-generator`) / kiểm rule RTL VLSIT |
 | `lint_verilator.log` | `make lint` | Verilator lint (5 warnings: the 5 inputs that are unused by design) / lint Verilator (5 cảnh báo: 5 input cố ý không dùng) |
 | `lint_slang.log` | `make lint` | slang lint (0 errors, 0 warnings) / lint slang |
-| `sim_default.log` | `make sim` | Testbench and the table of the 36 protocol assertions with their hit counts, default parameters (ADDR_W=32, SRC_W=8, SRC_ID=0) / testbench và bảng 36 assertion giao thức cùng số lần kích hoạt, tham số mặc định |
+| `sim_default.log` | `make sim` | Testbench and the table of the 37 protocol assertions with their hit counts, default parameters (ADDR_W=32, SRC_W=8, SRC_ID=0) / testbench và bảng 37 assertion giao thức cùng số lần kích hoạt, tham số mặc định |
 | `sim_narrow.log` | `make sim-narrow` | Same, ADDR_W=16, SRC_W=1, SRC_ID=1 / như trên, cấu hình hẹp |
 | `sim_wide.log` | `make sim-wide` | Same, SRC_ID=90, A_USER_W=16, D_SINK_W=4, D_USER_W=32 / như trên, cổng user và sink rộng |
 

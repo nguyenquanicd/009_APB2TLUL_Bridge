@@ -105,7 +105,7 @@ module tb_apb_tlul_bridge #(
   );
 
   // ------------------------------------------------------------------ protocol assertions
-  // 36 assertions on the APB and TL-UL ports (see apb_tlul_protocol_assertions.sv). The four masks
+  // 37 assertions on the APB and TL-UL ports (see apb_tlul_protocol_assertions.sv). The four masks
   // switch off the checks that the test itself violates on purpose.
   reg chk_pstrb_rd = 1'b1;              // 0 while a read is driven with a non-zero PSTRB
   integer fails = 0;
@@ -573,7 +573,7 @@ module tb_apb_tlul_bridge #(
 
     chk.report;
     if (fails == 0 && chk.fails == 0 && chk.vacuous == 0) begin
-      $display("TB PASS: apb_tlul_bridge, %0d TL-UL requests, 36 protocol assertions, ADDR_W=%0d SRC_W=%0d SRC_ID=%0d",
+      $display("TB PASS: apb_tlul_bridge, %0d TL-UL requests, 37 protocol assertions, ADDR_W=%0d SRC_W=%0d SRC_ID=%0d",
                req_count, PARA_ADDR_W, PARA_SRC_W, PARA_SRC_ID);
       $finish;
     end else begin

@@ -1,8 +1,8 @@
 # Verification of m_apb_tlul_bridge / Kiểm chứng m_apb_tlul_bridge
 
-**EN:** `tb_apb_tlul_bridge.sv` is the self-checking testbench (requester model, TL-UL device model, scoreboard, monitors). `apb_tlul_protocol_assertions.sv` holds 36 protocol assertions on the APB4 and TL-UL ports. Run both with `make verify` (`make sim`, `make sim-narrow` and `make sim-wide`) from the parent folder; the results are written to `../verification/tests/sanity/`.
+**EN:** `tb_apb_tlul_bridge.sv` is the self-checking testbench (requester model, TL-UL device model, scoreboard, monitors). `apb_tlul_protocol_assertions.sv` holds 37 protocol assertions on the APB4 and TL-UL ports. Run both with `make verify` (`make sim`, `make sim-narrow` and `make sim-wide`) from the parent folder; the results are written to `../verification/tests/sanity/`.
 
-**VI:** `tb_apb_tlul_bridge.sv` là testbench tự kiểm (mô hình requester, mô hình thiết bị TL-UL, scoreboard, monitor). `apb_tlul_protocol_assertions.sv` chứa 36 assertion giao thức trên cổng APB4 và TL-UL. Chạy bằng `make verify` (`make sim`, `make sim-narrow` và `make sim-wide`) từ thư mục cha; kết quả ghi vào `../verification/tests/sanity/`.
+**VI:** `tb_apb_tlul_bridge.sv` là testbench tự kiểm (mô hình requester, mô hình thiết bị TL-UL, scoreboard, monitor). `apb_tlul_protocol_assertions.sv` chứa 37 assertion giao thức trên cổng APB4 và TL-UL. Chạy bằng `make verify` (`make sim`, `make sim-narrow` và `make sim-wide`) từ thư mục cha; kết quả ghi vào `../verification/tests/sanity/`.
 
 ## How the assertions work / Cách các assertion hoạt động
 
@@ -10,7 +10,7 @@
 
 **VI:** Icarus Verilog không hỗ trợ SVA concurrent, nên mỗi assertion là một check theo clock có antecedent và consequent, lấy mẫu ở cạnh lên trước khi flop của design cập nhật (giống cách lấy mẫu của concurrent assertion). Module đếm **hits** (antecedent đúng) và **fails** cho từng assertion. Cuối bài test in bảng và báo FAIL nếu có assertion lỗi hoặc **không bao giờ kích hoạt** (check không kích hoạt thì không chứng minh gì). Bốn mask tắt các check mà test cố ý vi phạm (response mồ côi, chèn `d_opcode`/`d_source` sai, `d_size`/`d_param` ngẫu nhiên, đọc với `PSTRB` khác 0).
 
-## The 36 assertions / 36 assertion
+## The 37 assertions / 37 assertion
 
 Sources / Nguồn: APB = Arm IHI 0024 Issue D (`../../../VLSIT_CODEX_CLAUDE_SKILLS/.claude/skills/vlsit-asic-ip-microspec/reference/md_doc` of the skill `vlsit-asic-ip-microspec`); TL-UL = OpenTitan TL-UL specification and the `tlul_assert` protocol checker (the names legalAOpcode, sizeMatchesMask... are theirs); BRIDGE = requirement of this design; CROSS = relation between the APB transfer and the TL-UL request and response.
 
@@ -30,6 +30,7 @@ Sources / Nguồn: APB = Arm IHI 0024 Issue D (`../../../VLSIT_CODEX_CLAUDE_SKIL
 | APB-12 | An Access phase ends within `MAX_WAIT` cycles (no hang) / không treo | BRIDGE |
 | APB-13 | `PREADY` is high for one cycle only | BRIDGE REQ-IF-004 |
 | APB-14 | `PREADY` and `PSLVERR` are LOW in reset | BRIDGE REQ-RESET-001 |
+| APB-15 | No Access phase in the first cycle after reset: the requester is reset together with the bridge | BRIDGE DEP-002 |
 | TL-01 | legalAOpcode: Get (3'b100), PutFullData (3'b000) or PutPartialData (3'b001) | TL-UL opcode table |
 | TL-02 | legalAParam: `a_param` is 0 | tlul_assert |
 | TL-03 | sizeMatchesMask: 2^`a_size` equals the number of `a_mask` bits | tlul_assert, TileLink 4.6 |

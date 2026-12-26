@@ -2,7 +2,7 @@
 // -----------------------------------------------------------------------------------------------
 // Protocol assertions for the APB4 completer port and the TL-UL host port of m_apb_tlul_bridge.
 //
-// 36 assertions. Each one is a named check with an antecedent and a consequent; the module counts how
+// 37 assertions. Each one is a named check with an antecedent and a consequent; the module counts how
 // often the antecedent was true (hits) and how often the consequent failed (fails), and reports an
 // assertion that never fired as NOT EXERCISED, so a check that proves nothing is visible.
 //
@@ -77,7 +77,7 @@ module apb_tlul_protocol_assertions #(
 );
 
   localparam [PARA_SRC_W-1:0] SRC = PARA_SRC_ID;
-  localparam NA = 36;
+  localparam NA = 37;
 
   integer hit [0:NA-1];
   integer bad [0:NA-1];
@@ -127,6 +127,8 @@ module apb_tlul_protocol_assertions #(
     nm[33] = "CROSS-01 the APB completion reflects the TL-UL response (PSLVERR, PRDATA)";
     nm[34] = "CROSS-02 an illegal APB request: no TL-UL request, PSLVERR in the next cycle";
     nm[35] = "CROSS-03 a legal APB request becomes the matching TL-UL request";
+    // reset of the system (1)
+    nm[36] = "APB-15 no Access phase in the first cycle after reset (DEP-002)";
   end
 
   // ---------------------------------------------------------------- one check
@@ -196,6 +198,10 @@ module apb_tlul_protocol_assertions #(
     //      edge the flip-flops have not seen the reset yet)
     chk(13, ~rst_n & started, ~pready & ~pslverr);
     chk(32, ~rst_n & started, ~a_valid & ~d_ready);
+
+    // ---- a requester that was not reset together with the bridge is still in its Access phase and
+    //      would never be answered
+    chk(36, rst_n & ~rst_q & started, ~(psel & penable));
 
     if (rst_n && rst_q) begin
       // ============================== APB ==============================

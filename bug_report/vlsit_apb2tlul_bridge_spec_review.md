@@ -24,7 +24,7 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 |---|---|---|---|---|---|---|
 | BUG-001 | A response with a foreign d_source ends the transfer and shifts every later response | High | Specification defect | Update document | Fix RTL | Closed |
 | BUG-002 | A legal PARA_SRC_ID fails behind an M:1 socket because upper source bits are lost | Medium | Specification defect | Update document | Update document | Closed |
-| BUG-003 | No defined behaviour when only the requester, or only the bridge, is reset during a transfer | Medium | Specification ambiguity | Update document | Pending | Open |
+| BUG-003 | No defined behaviour when only the requester, or only the bridge, is reset during a transfer | Medium | Specification ambiguity | Update document | Update document | Closed |
 | BUG-004 | The target product and the constant-zero a_user contradict each other | High | Specification defect | Need more info | Pending | Open |
 | BUG-005 | Protection is assigned to the fabric but the fabric gets no attribute to decide on | Medium | Specification defect | Update document | Pending | Open |
 | BUG-006 | The application table promises a throughput the design does not have | Medium | Specification defect | Update document | Pending | Open |
@@ -42,9 +42,9 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | High | 2 |
 | Medium | 6 |
 | Low | 2 |
-| Pending confirmation | 8 |
-| Engineer confirmed | 2 |
-| Closed | 2 |
+| Pending confirmation | 7 |
+| Engineer confirmed | 3 |
+| Closed | 3 |
 
 ## 3. Bugs
 
@@ -129,11 +129,11 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Severity | Medium: Silent loss of a write, wrong read data or a bus hang after a recovery reset, in exactly the situation the watchdog has to repair. |
 | Proposed action | Update document: Make DEP-002 a mandatory integration requirement with the exact reset sequence, and add an assertion on PSEL falling before PREADY to the delivered checker. As an option for the designer: define an abort and drain behaviour in the RTL. |
 | Conclusion | Nếu chỉ reset requester khi bridge đang BUSY, Setup mới không được nhận và response cũ hoàn tất transfer mới với PSLVERR = 0. Write mới bị mất mà vẫn báo thành công. Spec chỉ dựa vào DEP-002, không có cách phát hiện. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Open |
+| Engineer Confirmation | Update document |
+| Engineer | VLSI Technology |
+| Date | 2026-12-26 |
+| Resolution | The designer confirmed that the SoC always resets the Requester, the bridge and the TL-UL side together. Section 7.3 makes this mandatory, with the reset sequence and the effect of each partial reset; DEP-002 and ERR-006 updated, DEC-016, SVA-011 and SVA-012 added. PSEL falling before PREADY was already reported by APB-02 and APB-03 of the checker; APB-15 was added for a reset of the bridge alone, which was not reported. An old response that arrives after a new request is not detectable at the ports. No RTL change. See bug_fix/BUG-003/results.txt. Branch fix/BUG-001 |
+| Status | Closed |
 
 ### BUG-004 The target product and the constant-zero a_user contradict each other
 

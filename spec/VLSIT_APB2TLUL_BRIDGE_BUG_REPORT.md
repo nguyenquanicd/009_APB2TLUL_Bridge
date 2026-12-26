@@ -16,16 +16,16 @@ Last update: 2026-12-26 by step `bug_fix`.
 | High | 4 |
 | Medium | 8 |
 | Low | 3 |
-| Pending confirmation | 11 |
-| Engineer confirmed | 4 |
-| Closed | 4 |
-| Open | 11 |
+| Pending confirmation | 10 |
+| Engineer confirmed | 5 |
+| Closed | 5 |
+| Open | 10 |
 
 ## 2. Step reports
 
 | Step | Report | Last run | Bugs | Open | Pending | Closed |
 |---|---|---|---|---|---|---|
-| spec_review | [vlsit_apb2tlul_bridge_spec_review.md](../bug_report/vlsit_apb2tlul_bridge_spec_review.md) | 2026-12-26 | 10 | 8 | 8 | 2 |
+| spec_review | [vlsit_apb2tlul_bridge_spec_review.md](../bug_report/vlsit_apb2tlul_bridge_spec_review.md) | 2026-12-26 | 10 | 7 | 7 | 3 |
 | impl_review | [vlsit_apb2tlul_bridge_impl_review.md](../bug_report/vlsit_apb2tlul_bridge_impl_review.md) | 2026-12-26 | 5 | 3 | 3 | 2 |
 
 ## 3. All bugs
@@ -34,7 +34,7 @@ Last update: 2026-12-26 by step `bug_fix`.
 |---|---|---|---|---|---|---|---|---|---|---|
 | [BUG-001](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-001-a-response-with-a-foreign-d_source-ends-the-transfer-and-shifts-every-later-response) | A response with a foreign d_source ends the transfer and shifts every later response | High | Specification defect | spec_review | 2026-12-26 | Fix RTL | VLSI Technology | 2026-12-26 | Closed | DEC-008 and REQ-ERR-005 changed: a response with a foreign d_source is discarded and the bridge keeps waiting. Changed: rtl/m_tlul_if.sv (source comparison moved from w_resp_err to w_resp_hit), the testbench, the assertion file, the specification and verification/docs/verificationREADME.md. Proof: runs R01 (before the fix, FAIL) and R02 (after the fix, PASS), R03 to R08, see bug_fix/BUG-001/results.txt. Commit 5c6eb61 on branch fix/BUG-001, not pushed. Open: synthesis, timing and CDC were not run |
 | [BUG-002](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-002-a-legal-para_src_id-fails-behind-an-m1-socket-because-upper-source-bits-are-lost) | A legal PARA_SRC_ID fails behind an M:1 socket because upper source bits are lost | Medium | Specification defect | spec_review | 2026-12-26 | Update document | VLSI Technology | 2026-12-26 | Closed | Specification section 8 limits PARA_SRC_ID to PARA_SRC_W minus the source bits that the fabric adds and recommends 0; DEC-015 and DEP-003 added. No RTL change. The integrator checks the limit, the bridge cannot detect it. Branch fix/BUG-001 |
-| [BUG-003](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-003-no-defined-behaviour-when-only-the-requester-or-only-the-bridge-is-reset-during-a-transfer) | No defined behaviour when only the requester, or only the bridge, is reset during a transfer | Medium | Specification ambiguity | spec_review | 2026-12-26 | Pending | - | - | Open | - |
+| [BUG-003](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-003-no-defined-behaviour-when-only-the-requester-or-only-the-bridge-is-reset-during-a-transfer) | No defined behaviour when only the requester, or only the bridge, is reset during a transfer | Medium | Specification ambiguity | spec_review | 2026-12-26 | Update document | VLSI Technology | 2026-12-26 | Closed | The designer confirmed that the SoC always resets the Requester, the bridge and the TL-UL side together. Section 7.3 makes this mandatory, with the reset sequence and the effect of each partial reset; DEP-002 and ERR-006 updated, DEC-016, SVA-011 and SVA-012 added. PSEL falling before PREADY was already reported by APB-02 and APB-03 of the checker; APB-15 was added for a reset of the bridge alone, which was not reported. An old response that arrives after a new request is not detectable at the ports. No RTL change. See bug_fix/BUG-003/results.txt. Branch fix/BUG-001 |
 | [BUG-004](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-004-the-target-product-and-the-constant-zero-a_user-contradict-each-other) | The target product and the constant-zero a_user contradict each other | High | Specification defect | spec_review | 2026-12-26 | Pending | - | - | Open | - |
 | [BUG-005](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-005-protection-is-assigned-to-the-fabric-but-the-fabric-gets-no-attribute-to-decide-on) | Protection is assigned to the fabric but the fabric gets no attribute to decide on | Medium | Specification defect | spec_review | 2026-12-26 | Pending | - | - | Open | - |
 | [BUG-006](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-006-the-application-table-promises-a-throughput-the-design-does-not-have) | The application table promises a throughput the design does not have | Medium | Specification defect | spec_review | 2026-12-26 | Pending | - | - | Open | - |
@@ -54,7 +54,6 @@ Last update: 2026-12-26 by step `bug_fix`.
 |---|---|---|---|---|---|
 | [BUG-004](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-004-the-target-product-and-the-constant-zero-a_user-contradict-each-other) | The target product and the constant-zero a_user contradict each other | High | spec_review | Pending | Open |
 | [BUG-012](../bug_report/vlsit_apb2tlul_bridge_impl_review.md#bug-012-a-large-part-of-the-verification-plan-does-not-exist) | A large part of the verification plan does not exist | High | impl_review | Pending | Open |
-| [BUG-003](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-003-no-defined-behaviour-when-only-the-requester-or-only-the-bridge-is-reset-during-a-transfer) | No defined behaviour when only the requester, or only the bridge, is reset during a transfer | Medium | spec_review | Pending | Open |
 | [BUG-005](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-005-protection-is-assigned-to-the-fabric-but-the-fabric-gets-no-attribute-to-decide-on) | Protection is assigned to the fabric but the fabric gets no attribute to decide on | Medium | spec_review | Pending | Open |
 | [BUG-006](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-006-the-application-table-promises-a-throughput-the-design-does-not-have) | The application table promises a throughput the design does not have | Medium | spec_review | Pending | Open |
 | [BUG-007](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-007-para_src_id-is-truncated-without-a-message-req-param-001-is-not-implemented) | PARA_SRC_ID is truncated without a message; REQ-PARAM-001 is not implemented | Medium | spec_review | Pending | Open |
@@ -107,5 +106,9 @@ Oldest first; rows are only appended.
 | 2026-12-26 | bug_fix | BUG-013 | Decision | Pending -> Fix setup |
 | 2026-12-26 | bug_fix | BUG-013 | Status | Open -> Closed |
 | 2026-12-26 | bug_fix | BUG-013 | Resolution | - -> The testbench sends all 7 wrong opcodes and every foreign d_source for reads and writes, orphans with the right source (directed and random), and random values on PPROT, d_param, d_size, d_sink and d_user; new configuration CFG-WIDE (make sim-wide) with wide user and sink ports. The sequence of PB-01 came with BUG-001. Of 11 faulty RTL copies the old testbench detects 1 and the new one all 11, see bug_fix/BUG-013/results.txt. Left out: PSEL falling before PREADY, which needs the decision of BUG-003. Coverage collection stays in BUG-012. Branch fix/BUG-001 |
+| 2026-12-26 | bug_fix | - | Step run | 0 bug(s), 0 pending, 0 closed; BUG-003: closed, common reset mandatory |
+| 2026-12-26 | bug_fix | BUG-003 | Decision | Pending -> Update document |
+| 2026-12-26 | bug_fix | BUG-003 | Status | Open -> Closed |
+| 2026-12-26 | bug_fix | BUG-003 | Resolution | - -> The designer confirmed that the SoC always resets the Requester, the bridge and the TL-UL side together. Section 7.3 makes this mandatory, with the reset sequence and the effect of each partial reset; DEP-002 and ERR-006 updated, DEC-016, SVA-011 and SVA-012 added. PSEL falling before PREADY was already reported by APB-02 and APB-03 of the checker; APB-15 was added for a reset of the bridge alone, which was not reported. An old response that arrives after a new request is not detectable at the ports. No RTL change. See bug_fix/BUG-003/results.txt. Branch fix/BUG-001 |
 
 <!-- VLSIT_BUG_SUMMARY_END -->
