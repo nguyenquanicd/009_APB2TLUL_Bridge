@@ -23,7 +23,7 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Bug ID | Title | Severity | Classification | Proposed action | Engineer Confirmation | Status |
 |---|---|---|---|---|---|---|
 | BUG-001 | A response with a foreign d_source ends the transfer and shifts every later response | High | Specification defect | Update document | Fix RTL | Closed |
-| BUG-002 | A legal PARA_SRC_ID fails behind an M:1 socket because upper source bits are lost | Medium | Specification defect | Update document | Pending | Open |
+| BUG-002 | A legal PARA_SRC_ID fails behind an M:1 socket because upper source bits are lost | Medium | Specification defect | Update document | Update document | Closed |
 | BUG-003 | No defined behaviour when only the requester, or only the bridge, is reset during a transfer | Medium | Specification ambiguity | Update document | Pending | Open |
 | BUG-004 | The target product and the constant-zero a_user contradict each other | High | Specification defect | Need more info | Pending | Open |
 | BUG-005 | Protection is assigned to the fabric but the fabric gets no attribute to decide on | Medium | Specification defect | Update document | Pending | Open |
@@ -42,9 +42,9 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | High | 2 |
 | Medium | 6 |
 | Low | 2 |
-| Pending confirmation | 9 |
-| Engineer confirmed | 1 |
-| Closed | 1 |
+| Pending confirmation | 8 |
+| Engineer confirmed | 2 |
+| Closed | 2 |
 
 ## 3. Bugs
 
@@ -74,7 +74,7 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Engineer Confirmation | Fix RTL |
 | Engineer | VLSI Technology |
 | Date | 2026-12-26 |
-| Resolution | DEC-008 and REQ-ERR-005 changed: a response with a foreign d_source is discarded and the bridge keeps waiting. Changed: rtl/m_tlul_if.sv (source comparison moved from w_resp_err to w_resp_hit), the testbench, the assertion file, the specification and verification/docs/verificationREADME.md. Proof: runs R01 (FAIL, old RTL) and R02 (PASS, fixed RTL), R03 to R08, see bug_fix/BUG-001/results.txt. Commit 5c6eb61 on branch fix/BUG-001, not pushed. Open: synthesis, timing and CDC were not run |
+| Resolution | DEC-008 and REQ-ERR-005 changed: a response with a foreign d_source is discarded and the bridge keeps waiting. Changed: rtl/m_tlul_if.sv (source comparison moved from w_resp_err to w_resp_hit), the testbench, the assertion file, the specification and verification/docs/verificationREADME.md. Proof: runs R01 (before the fix, FAIL) and R02 (after the fix, PASS), R03 to R08, see bug_fix/BUG-001/results.txt. Commit 5c6eb61 on branch fix/BUG-001, not pushed. Open: synthesis, timing and CDC were not run |
 | Status | Closed |
 
 ### BUG-002 A legal PARA_SRC_ID fails behind an M:1 socket because upper source bits are lost
@@ -100,11 +100,11 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Severity | Medium: Every access through the bridge fails for a parameter value that the specification calls legal. The default value 0 is not affected. |
 | Proposed action | Update document: In section 8, add the dependency: PARA_SRC_ID shall fit in PARA_SRC_W minus the source bits that the fabric adds; recommend 0, because one outstanding request needs no identifier. |
 | Conclusion | Socket M:1 dịch trái a_source và trả d_source với các bit cao bằng 0. PARA_SRC_ID dùng bit cao, dù "hợp lệ" theo mục 8, sẽ làm mọi truy cập trả PSLVERR. Giá trị mặc định 0 không bị ảnh hưởng. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Open |
+| Engineer Confirmation | Update document |
+| Engineer | VLSI Technology |
+| Date | 2026-12-26 |
+| Resolution | Specification section 8 limits PARA_SRC_ID to PARA_SRC_W minus the source bits that the fabric adds and recommends 0; DEC-015 and DEP-003 added. No RTL change. The integrator checks the limit, the bridge cannot detect it. Branch fix/BUG-001 |
+| Status | Closed |
 
 ### BUG-003 No defined behaviour when only the requester, or only the bridge, is reset during a transfer
 

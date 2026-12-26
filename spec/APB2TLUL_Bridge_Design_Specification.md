@@ -349,8 +349,8 @@ parameter logic [31:0] PARA_ADDR_W = 32'd32,
 | Parameter | Purpose | Default | Legal values / range | Dependencies / invalid combinations | Effect |
 |---|---|---|---|---|---|
 | PARA_ADDR_W | Address width of both buses | 32 | 16 to 32 | None | Width of i_apb_paddr and o_tlul_a_address |
-| PARA_SRC_W | Width of the TL-UL source identifier | 8 | 1 to 8 | PARA_SRC_ID shall fit in PARA_SRC_W bits | Width of o_tlul_a_source and i_tlul_d_source |
-| PARA_SRC_ID | Constant source identifier of every request | 0 | 0 to 2^PARA_SRC_W - 1 | Shall fit in PARA_SRC_W bits | Value of o_tlul_a_source and of the expected i_tlul_d_source |
+| PARA_SRC_W | Width of the TL-UL source identifier | 8 | 1 to 8 | PARA_SRC_ID shall fit in PARA_SRC_W minus the source bits that the fabric adds (see below) | Width of o_tlul_a_source and i_tlul_d_source |
+| PARA_SRC_ID | Constant source identifier of every request | 0 | 0 to 2^(PARA_SRC_W - N) - 1, where N is the number of source bits that the fabric adds; N = 0 without an M:1 socket | Shall fit in PARA_SRC_W - N bits (DEP-003) | Value of o_tlul_a_source and of the expected i_tlul_d_source |
 | PARA_A_USER_W | Width of the a_user bits, which are always driven to zero (width only, ASM-005) | 1 | 1 to 32 | The layout of a_user depends on the integration project (TBD-001); the default is the lowest width because the bits are constant zero | Width of o_tlul_a_user |
 | PARA_D_SINK_W | Width of the unused d_sink input (width only) | 1 | 1 to 4 | None | Width of i_tlul_d_sink; no behavior |
 | PARA_D_USER_W | Width of the unused d_user input (width only) | 1 | 1 to 32 | None | Width of i_tlul_d_user; no behavior |
@@ -361,6 +361,8 @@ parameter logic [31:0] PARA_ADDR_W = 32'd32,
 | CFG-NARROW | PARA_ADDR_W = 16, PARA_SRC_W = 1, PARA_SRC_ID = 1 | Same | Same | Same targets |
 
 The module m_tlul_if also holds three constants that are not parameters and cannot be overridden: LPARA_A_SIZE = 2 (request size code, 4 bytes), LPARA_A_MASK = 4'b1111 (all byte lanes) and LPARA_D_ACK_DATA = 1 (d_opcode of AccessAckData). They only give names to the constant fields of section 6.2.
+
+**Limit of PARA_SRC_ID behind an M:1 socket.** An M:1 TL-UL socket shifts a_source left, puts its own sub-source bits into the low positions, and shifts zeros into the top of d_source on the way back (REF-002, source ID growth). The upper bits of PARA_SRC_ID are therefore lost. N is the sum of ceil(log2(M)) over all M:1 sockets between the bridge and the device. Example with PARA_SRC_W = 8: behind one 2:1 socket (N = 1) the legal range is 0 to 127; behind one 5:1 socket (N = 3) it is 0 to 31. A value outside the range never matches the returned d_source, so every response is discarded (REQ-ERR-005) and every legal access waits forever (ERR-006). The value 0 is always legal and is recommended, because one outstanding request needs no identifier. The bridge does not know N, so its own parameter check covers only the PARA_SRC_W bits; the integrator shall check the limit (DEP-003).
 
 An illegal parameter value shall be reported at elaboration of the verification source set and shall not be silently clamped. The port list depends on a parameter only through widths.
 
@@ -421,7 +423,6 @@ Combinational equations (all inputs go to flip-flop D pins or to the next-state 
 | OP-002 | APB read, PADDR[1:0] = 2'b00 | Get, size 2, mask 4'b1111, address = PADDR | AccessAckData: PRDATA = d_data, PSLVERR = 0 | 3 Access cycles with a prompt device |
 | OP-003 | APB write with PSTRB other than 4'b1111, or any access with PADDR[1:0] not 2'b00 | No TL-UL request | PREADY = 1 with PSLVERR = 1, PRDATA = 0 | 1 Access cycle |
 | OP-004 | TL-UL response with d_source = PARA_SRC_ID and d_error = 1 or a wrong d_opcode | Response consumed | PREADY = 1 with PSLVERR = 1, PRDATA = 0 | As OP-001 or OP-002 |
-| OP-005 | TL-UL response with d_source different from PARA_SRC_ID | Response taken on channel D and discarded | No APB effect | The transfer completes with its own response |
 
 ### 10.3 Cycle-level behavior
 
@@ -722,8 +723,10 @@ The SDC delivered with the IP is the executable form of the tables below. The So
 | DEC-012 | Decision | Clock `i_clk_core` and reset `i_rst_n_core` (REF-003 PRT-02 suggests `apb`; one clock serves both buses so a neutral domain name is used) | Naming only | Announced, not contested |
 | DEC-013 | Decision | All flip-flops, including the payload registers reg_a_rd, reg_a_addr and reg_a_data, are reset to 0 | Every flop-driven output is defined after reset; costs about 66 resettable flops instead of plain flops | Confirmed by the designer, 2026-10-18 |
 | DEC-014 | Decision | The Setup phase is recognized by the levels i_apb_psel = 1 and i_apb_penable = 0, never by an edge of i_apb_psel, so back-to-back transfers with i_apb_psel held high are supported with no added idle cycle | Section 5.3; REQ-FUNC-008 | Requested and confirmed by the designer, 2026-10-18 |
+| DEC-015 | Decision | PARA_SRC_ID is limited to the source bits that survive the fabric; 0 is recommended. The RTL is not changed | Section 8; closes BUG-002 | Confirmed by the designer, 2026-12-26 |
 | DEP-001 | Dependency | A TL-UL fabric or device that follows REF-002 and REF-005 | Interface behavior | Integration |
 | DEP-002 | Dependency | A reset controller that releases the reset synchronously to i_clk_core and resets the APB Requester and the TL-UL device together with the bridge. REF-002 notes that TileLink 1.7.1 asks hosts to hold valid low for 100 cycles in reset; the bridge drives valid low while reset is asserted, the length is set by the SoC | REQ-RESET-001, REQ-RESET-002 | Integration |
+| DEP-003 | Dependency | The integrator counts the source bits N that the M:1 sockets between the bridge and the device add, and keeps PARA_SRC_ID below 2^(PARA_SRC_W - N) | A larger value hangs every legal access (section 8, ERR-006) | Integration |
 | TBD-001 | Open decision | Layout and width of a_user: REF-002 describes instr_type, cmd_intg and data_intg in text but shows a struct with parity fields | PARA_A_USER_W (default 1); the bridge drives zero either way | Needs the integration project's tl_a_user_t |
 | TBD-002 | Open decision | Frequency, area and power targets depend on library and corner | Section 13 goals | Needs the integrator |
 | OI-001 | Open item | Bus integrity: REF-002 lists the integrity scheme as "To be filled in", yet OpenTitan devices that check command integrity may return d_error for a request whose a_user carries no valid integrity | The bridge may be unusable against such a device (every access gets PSLVERR) | Check the target device configuration before integration |

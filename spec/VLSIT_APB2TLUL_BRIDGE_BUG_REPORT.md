@@ -16,24 +16,24 @@ Last update: 2026-12-26 by step `bug_fix`.
 | High | 4 |
 | Medium | 8 |
 | Low | 3 |
-| Pending confirmation | 14 |
-| Engineer confirmed | 1 |
-| Closed | 1 |
-| Open | 14 |
+| Pending confirmation | 13 |
+| Engineer confirmed | 2 |
+| Closed | 2 |
+| Open | 13 |
 
 ## 2. Step reports
 
 | Step | Report | Last run | Bugs | Open | Pending | Closed |
 |---|---|---|---|---|---|---|
-| spec_review | [vlsit_apb2tlul_bridge_spec_review.md](../bug_report/vlsit_apb2tlul_bridge_spec_review.md) | 2026-12-26 | 10 | 9 | 9 | 1 |
+| spec_review | [vlsit_apb2tlul_bridge_spec_review.md](../bug_report/vlsit_apb2tlul_bridge_spec_review.md) | 2026-12-26 | 10 | 8 | 8 | 2 |
 | impl_review | [vlsit_apb2tlul_bridge_impl_review.md](../bug_report/vlsit_apb2tlul_bridge_impl_review.md) | 2026-12-26 | 5 | 5 | 5 | 0 |
 
 ## 3. All bugs
 
 | Bug ID | Title | Severity | Classification | Step | Found on | Decision | Engineer | Decided on | Status | Resolution |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [BUG-001](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-001-a-response-with-a-foreign-d_source-ends-the-transfer-and-shifts-every-later-response) | A response with a foreign d_source ends the transfer and shifts every later response | High | Specification defect | spec_review | 2026-12-26 | Fix RTL | VLSI Technology | 2026-12-26 | Closed | DEC-008 and REQ-ERR-005 changed: a response with a foreign d_source is discarded and the bridge keeps waiting. Changed: rtl/m_tlul_if.sv (source comparison moved from w_resp_err to w_resp_hit), the testbench, the assertion file, the specification and verification/docs/verificationREADME.md. Proof: runs R01 (FAIL, old RTL) and R02 (PASS, fixed RTL), R03 to R08, see bug_fix/BUG-001/results.txt. Commit 5c6eb61 on branch fix/BUG-001, not pushed. Open: synthesis, timing and CDC were not run |
-| [BUG-002](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-002-a-legal-para_src_id-fails-behind-an-m1-socket-because-upper-source-bits-are-lost) | A legal PARA_SRC_ID fails behind an M:1 socket because upper source bits are lost | Medium | Specification defect | spec_review | 2026-12-26 | Pending | - | - | Open | - |
+| [BUG-001](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-001-a-response-with-a-foreign-d_source-ends-the-transfer-and-shifts-every-later-response) | A response with a foreign d_source ends the transfer and shifts every later response | High | Specification defect | spec_review | 2026-12-26 | Fix RTL | VLSI Technology | 2026-12-26 | Closed | DEC-008 and REQ-ERR-005 changed: a response with a foreign d_source is discarded and the bridge keeps waiting. Changed: rtl/m_tlul_if.sv (source comparison moved from w_resp_err to w_resp_hit), the testbench, the assertion file, the specification and verification/docs/verificationREADME.md. Proof: runs R01 (before the fix, FAIL) and R02 (after the fix, PASS), R03 to R08, see bug_fix/BUG-001/results.txt. Commit 5c6eb61 on branch fix/BUG-001, not pushed. Open: synthesis, timing and CDC were not run |
+| [BUG-002](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-002-a-legal-para_src_id-fails-behind-an-m1-socket-because-upper-source-bits-are-lost) | A legal PARA_SRC_ID fails behind an M:1 socket because upper source bits are lost | Medium | Specification defect | spec_review | 2026-12-26 | Update document | VLSI Technology | 2026-12-26 | Closed | Specification section 8 limits PARA_SRC_ID to PARA_SRC_W minus the source bits that the fabric adds and recommends 0; DEC-015 and DEP-003 added. No RTL change. The integrator checks the limit, the bridge cannot detect it. Branch fix/BUG-001 |
 | [BUG-003](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-003-no-defined-behaviour-when-only-the-requester-or-only-the-bridge-is-reset-during-a-transfer) | No defined behaviour when only the requester, or only the bridge, is reset during a transfer | Medium | Specification ambiguity | spec_review | 2026-12-26 | Pending | - | - | Open | - |
 | [BUG-004](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-004-the-target-product-and-the-constant-zero-a_user-contradict-each-other) | The target product and the constant-zero a_user contradict each other | High | Specification defect | spec_review | 2026-12-26 | Pending | - | - | Open | - |
 | [BUG-005](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-005-protection-is-assigned-to-the-fabric-but-the-fabric-gets-no-attribute-to-decide-on) | Protection is assigned to the fabric but the fabric gets no attribute to decide on | Medium | Specification defect | spec_review | 2026-12-26 | Pending | - | - | Open | - |
@@ -55,7 +55,6 @@ Last update: 2026-12-26 by step `bug_fix`.
 | [BUG-004](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-004-the-target-product-and-the-constant-zero-a_user-contradict-each-other) | The target product and the constant-zero a_user contradict each other | High | spec_review | Pending | Open |
 | [BUG-011](../bug_report/vlsit_apb2tlul_bridge_impl_review.md#bug-011-the-delivered-simulation-flow-does-not-run) | The delivered simulation flow does not run | High | impl_review | Pending | Open |
 | [BUG-012](../bug_report/vlsit_apb2tlul_bridge_impl_review.md#bug-012-a-large-part-of-the-verification-plan-does-not-exist) | A large part of the verification plan does not exist | High | impl_review | Pending | Open |
-| [BUG-002](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-002-a-legal-para_src_id-fails-behind-an-m1-socket-because-upper-source-bits-are-lost) | A legal PARA_SRC_ID fails behind an M:1 socket because upper source bits are lost | Medium | spec_review | Pending | Open |
 | [BUG-003](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-003-no-defined-behaviour-when-only-the-requester-or-only-the-bridge-is-reset-during-a-transfer) | No defined behaviour when only the requester, or only the bridge, is reset during a transfer | Medium | spec_review | Pending | Open |
 | [BUG-005](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-005-protection-is-assigned-to-the-fabric-but-the-fabric-gets-no-attribute-to-decide-on) | Protection is assigned to the fabric but the fabric gets no attribute to decide on | Medium | spec_review | Pending | Open |
 | [BUG-006](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-006-the-application-table-promises-a-throughput-the-design-does-not-have) | The application table promises a throughput the design does not have | Medium | spec_review | Pending | Open |
@@ -97,5 +96,10 @@ Oldest first; rows are only appended.
 | 2026-12-26 | bug_fix | - | Step run | 0 bug(s), 0 pending, 0 closed; BUG-001: closed, commit 5c6eb61 |
 | 2026-12-26 | bug_fix | BUG-001 | Status | Fixed - awaiting regression -> Closed |
 | 2026-12-26 | bug_fix | BUG-001 | Resolution | DEC-008 and REQ-ERR-005 changed: a response with a foreign d_source is discarded and the bridge keeps waiting. Changed: rtl/m_tlul_if.sv (source comparison moved from w_resp_err to w_resp_hit), the testbench, the assertion file, the specification and verification/docs/verificationREADME.md. Proof: runs R01 (FAIL, old RTL) and R02 (PASS, fixed RTL), R03 to R08, see bug_fix/BUG-001/results.txt. Open: the change is not committed; synthesis and timing were not run -> DEC-008 and REQ-ERR-005 changed: a response with a foreign d_source is discarded and the bridge keeps waiting. Changed: rtl/m_tlul_if.sv (source comparison moved from w_resp_err to w_resp_hit), the testbench, the assertion file, the specification and verification/docs/verificationREADME.md. Proof: runs R01 (FAIL, old RTL) and R02 (PASS, fixed RTL), R03 to R08, see bug_fix/BUG-001/results.txt. Commit 5c6eb61 on branch fix/BUG-001, not pushed. Open: synthesis, timing and CDC were not run |
+| 2026-12-26 | bug_fix | - | Step run | 0 bug(s), 0 pending, 0 closed; BUG-002: closed, specification section 8 |
+| 2026-12-26 | bug_fix | BUG-001 | Resolution | DEC-008 and REQ-ERR-005 changed: a response with a foreign d_source is discarded and the bridge keeps waiting. Changed: rtl/m_tlul_if.sv (source comparison moved from w_resp_err to w_resp_hit), the testbench, the assertion file, the specification and verification/docs/verificationREADME.md. Proof: runs R01 (FAIL, old RTL) and R02 (PASS, fixed RTL), R03 to R08, see bug_fix/BUG-001/results.txt. Commit 5c6eb61 on branch fix/BUG-001, not pushed. Open: synthesis, timing and CDC were not run -> DEC-008 and REQ-ERR-005 changed: a response with a foreign d_source is discarded and the bridge keeps waiting. Changed: rtl/m_tlul_if.sv (source comparison moved from w_resp_err to w_resp_hit), the testbench, the assertion file, the specification and verification/docs/verificationREADME.md. Proof: runs R01 (before the fix, FAIL) and R02 (after the fix, PASS), R03 to R08, see bug_fix/BUG-001/results.txt. Commit 5c6eb61 on branch fix/BUG-001, not pushed. Open: synthesis, timing and CDC were not run |
+| 2026-12-26 | bug_fix | BUG-002 | Decision | Pending -> Update document |
+| 2026-12-26 | bug_fix | BUG-002 | Status | Open -> Closed |
+| 2026-12-26 | bug_fix | BUG-002 | Resolution | - -> Specification section 8 limits PARA_SRC_ID to PARA_SRC_W minus the source bits that the fabric adds and recommends 0; DEC-015 and DEP-003 added. No RTL change. The integrator checks the limit, the bridge cannot detect it. Branch fix/BUG-001 |
 
 <!-- VLSIT_BUG_SUMMARY_END -->
