@@ -16,7 +16,8 @@ README này dẫn tới các tài liệu đặc tả chính và giải thích ch
 
 ## Block diagrams and key figures / Sơ đồ khối và hình chính
 
-- `figures/block_diagram.*` — Block diagram; `block_diagram.json` is its source, there is no draw.io file. It shows version 0.1, without the control synchronizer and the integrity generator. / Sơ đồ khối, nguồn là `block_diagram.json`, không có file draw.io; hình vẽ bản 0.1, chưa có bộ đồng bộ và bộ sinh integrity.
+- `figures/block_diagram*.*` — Block diagrams of the top, `m_apb_if` and `m_tlul_if` (version 0.2): JSON description, editable `.drawio` source and SVG. / Sơ đồ khối của top, `m_apb_if` và `m_tlul_if` (bản 0.2): mô tả JSON, nguồn `.drawio` chỉnh sửa được và SVG.
+- `figures/fsm_apb.*`, `figures/fsm_tlul.*` — State diagrams of the two FSMs, same three formats. / Sơ đồ trạng thái của hai FSM, cùng ba định dạng.
 - Nine waveforms, each as a WaveDrom source (`.json`) and a rendering (`.svg`) with the same name. / Chín waveform, mỗi hình có nguồn WaveDrom (`.json`) và hình render (`.svg`) cùng tên.
 
 ## Other important directories / Thư mục quan trọng khác

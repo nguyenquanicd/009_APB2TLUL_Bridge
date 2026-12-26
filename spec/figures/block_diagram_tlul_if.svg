@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="680" viewBox="490 260 1060 680" font-family="Arial, Helvetica, sans-serif" font-size="18">
+<rect x="490" y="260" width="1060" height="680" fill="#FFFFFF"/>
+<rect x="520" y="390" width="780" height="420" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<rect x="630" y="510" width="140" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-dasharray="8 4"/>
+<text x="700" y="536" text-anchor="middle">TL-UL FSM</text>
+<text x="700" y="558" text-anchor="middle">(function)</text>
+<rect x="1020" y="510" width="200" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-dasharray="8 4"/>
+<text x="1120" y="536" text-anchor="middle">Response check</text>
+<text x="1120" y="558" text-anchor="middle">(function)</text>
+<rect x="580" y="690" width="240" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-dasharray="8 4"/>
+<text x="700" y="716" text-anchor="middle">Channel A registers</text>
+<text x="700" y="738" text-anchor="middle">(function)</text>
+<rect x="1000" y="690" width="240" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1120" y="716" text-anchor="middle">u_intg_gen</text>
+<text x="1120" y="738" text-anchor="middle">(m_tlul_intg_gen)</text>
+<text x="700" y="311" text-anchor="middle">CRCLK</text>
+<text x="700" y="333" text-anchor="middle">i_clk_core, i_rst_n_core</text>
+<text x="1425" y="716" text-anchor="middle">REQ</text>
+<text x="1425" y="738" text-anchor="middle">from m_apb_if</text>
+<text x="700" y="881" text-anchor="middle">TLA</text>
+<text x="700" y="903" text-anchor="middle">TL-UL channel A</text>
+<text x="1278" y="431" text-anchor="end">TL-UL side</text>
+<text x="1278" y="453" text-anchor="end">(m_tlul_if)</text>
+<text x="815" y="578" text-anchor="middle">STATE</text>
+<text x="795" y="516" text-anchor="middle">HIT</text>
+<text x="738" y="602" text-anchor="middle">LOAD</text>
+<text x="860" y="706" text-anchor="middle">INTG</text>
+<text x="1435" y="536" text-anchor="middle">TLD</text>
+<text x="1435" y="558" text-anchor="middle">TL-UL channel D</text>
+<text x="1120" y="311" text-anchor="middle">RSP</text>
+<text x="1120" y="333" text-anchor="middle">to m_apb_if</text>
+<path d="M 1350 540 L 1220 540" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1220,540 1232,534 1232,546" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1120 510 L 1120 340" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1120,340 1126,352 1114,352" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 700 340 L 700 510" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="700,510 694,498 706,498" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1350 720 L 1240 720" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1240,720 1252,714 1252,726" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 700 750 L 700 860" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="700,860 694,848 706,848" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 700 402 L 532 402 L 532 720 L 580 720" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="580,720 568,726 568,714" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 770 550 L 1020 550" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1020,550 1008,556 1008,544" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1020 530 L 770 530" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="770,530 782,524 782,536" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 700 570 L 700 690" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="700,690 694,678 706,678" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1000 720 L 820 720" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="820,720 832,714 832,726" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>

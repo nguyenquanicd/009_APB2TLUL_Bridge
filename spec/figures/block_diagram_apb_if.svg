@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1170" height="660" viewBox="330 260 1170 660" font-family="Arial, Helvetica, sans-serif" font-size="18">
+<rect x="330" y="260" width="1170" height="660" fill="#FFFFFF"/>
+<rect x="540" y="390" width="740" height="420" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<rect x="640" y="510" width="120" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-dasharray="8 4"/>
+<text x="700" y="536" text-anchor="middle">APB FSM</text>
+<text x="700" y="558" text-anchor="middle">(function)</text>
+<rect x="980" y="510" width="240" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-dasharray="8 4"/>
+<text x="1100" y="536" text-anchor="middle">Response registers</text>
+<text x="1100" y="558" text-anchor="middle">(function)</text>
+<rect x="600" y="690" width="200" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-dasharray="8 4"/>
+<text x="700" y="716" text-anchor="middle">Legality check</text>
+<text x="700" y="738" text-anchor="middle">(function)</text>
+<text x="1400" y="716" text-anchor="middle">REQ</text>
+<text x="1400" y="738" text-anchor="middle">to m_tlul_if</text>
+<text x="1380" y="491" text-anchor="middle">APBRS</text>
+<text x="1380" y="513" text-anchor="middle">APB completion</text>
+<text x="1380" y="581" text-anchor="middle">RSP</text>
+<text x="1380" y="603" text-anchor="middle">from m_tlul_if</text>
+<text x="1258" y="431" text-anchor="end">APB side</text>
+<text x="1258" y="453" text-anchor="end">(m_apb_if)</text>
+<text x="738" y="602" text-anchor="middle">LCHK</text>
+<text x="800" y="526" text-anchor="middle">BUSY</text>
+<text x="700" y="311" text-anchor="middle">CRCLK</text>
+<text x="700" y="333" text-anchor="middle">i_clk_core, i_rst_n_core</text>
+<text x="700" y="882" text-anchor="middle">i_pprot_filter_en</text>
+<text x="425" y="716" text-anchor="middle">APBRQ</text>
+<text x="425" y="738" text-anchor="middle">APB request</text>
+<path d="M 700 340 L 700 510" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="700,510 694,498 706,498" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 700 860 L 700 750" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="700,750 706,762 694,762" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 490 720 L 600 720" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="600,720 588,726 588,714" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 800 720 L 1330 720" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1330,720 1318,726 1318,714" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1220 530 L 1330 530" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1330,530 1318,536 1318,524" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1330 550 L 1220 550" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1220,550 1232,544 1232,556" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 700 402 L 1100 402 L 1100 510" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1100,510 1094,498 1106,498" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 700 690 L 700 570" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="700,570 706,582 694,582" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 760 540 L 980 540" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="980,540 968,546 968,534" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>

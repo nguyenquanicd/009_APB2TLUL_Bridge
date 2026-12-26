@@ -1,0 +1,263 @@
+{
+  "page_name": "BLOCK_DIAGRAM",
+  "out_name": "block_diagram_tlul_if.drawio",
+  "table_suffix": "",
+  "layout": {
+    "gap_h": 180,
+    "gap_v": 120,
+    "margin": 60,
+    "block_h": 60
+  },
+  "top": {
+    "frame_label": [
+      "TL-UL side",
+      "(m_tlul_if)"
+    ],
+    "block_label": [
+      "TL-UL side",
+      "(m_tlul_if)"
+    ],
+    "block_row": [
+      "TL-UL side (m_tlul_if)",
+      "TL-UL host side of the bridge.",
+      "Section 5.1"
+    ]
+  },
+  "frame_row": [
+    "TL-UL side (m_tlul_if) frame",
+    "TL-UL host side of the bridge.",
+    "Section 5.1"
+  ],
+  "frame_interfaces": [
+    "CRCLK",
+    "TLD",
+    "RSP",
+    "REQ",
+    "TLA"
+  ],
+  "blocks": [
+    {
+      "key": "F",
+      "label": [
+        "TL-UL FSM",
+        "(function)"
+      ],
+      "width": 140,
+      "row": 0,
+      "col": 0,
+      "row_name": "TL-UL FSM (function)",
+      "function": "States idle, request and wait; tracks the one outstanding request. See Figure 10-2.",
+      "source": "Section 10.1",
+      "block_type": "function"
+    },
+    {
+      "key": "C",
+      "label": [
+        "Response check",
+        "(function)"
+      ],
+      "width": 200,
+      "row": 0,
+      "col": 1,
+      "row_name": "Response check (function)",
+      "function": "Accepts the response with the right source, checks opcode and error, forms the read data.",
+      "source": "Section 10.2",
+      "block_type": "function"
+    },
+    {
+      "key": "Q",
+      "label": [
+        "Channel A registers",
+        "(function)"
+      ],
+      "width": 240,
+      "row": 1,
+      "col": 0,
+      "row_name": "Channel A registers (function)",
+      "function": "Hold the request, and with PARA_INTG_EN = 1 the two integrity codes, until the device accepts it.",
+      "source": "Section 5.1",
+      "block_type": "function"
+    },
+    {
+      "key": "I",
+      "label": [
+        "u_intg_gen",
+        "(m_tlul_intg_gen)"
+      ],
+      "width": 240,
+      "row": 1,
+      "col": 1,
+      "row_name": "u_intg_gen (m_tlul_intg_gen)",
+      "function": "Combinational generator of the command and data integrity codes; present only when PARA_INTG_EN = 1.",
+      "source": "Section 9.1",
+      "block_type": "instance"
+    }
+  ],
+  "connectors": [
+    {
+      "id": "STATE",
+      "src": "F",
+      "src_side": "R",
+      "dst": "C",
+      "dst_side": "L"
+    },
+    {
+      "id": "HIT",
+      "src": "C",
+      "src_side": "L",
+      "dst": "F",
+      "dst_side": "R"
+    },
+    {
+      "id": "LOAD",
+      "src": "F",
+      "src_side": "B",
+      "dst": "Q",
+      "dst_side": "T"
+    },
+    {
+      "id": "INTG",
+      "src": "I",
+      "src_side": "L",
+      "dst": "Q",
+      "dst_side": "R"
+    }
+  ],
+  "externals": [
+    {
+      "id": "CRCLK",
+      "block": "F",
+      "side": "T",
+      "dir": "in",
+      "pos": 0,
+      "text": [
+        "CRCLK",
+        "i_clk_core, i_rst_n_core"
+      ]
+    },
+    {
+      "id": "TLD",
+      "block": "C",
+      "side": "R",
+      "dir": "in",
+      "pos": 0,
+      "text": [
+        "TLD",
+        "TL-UL channel D"
+      ]
+    },
+    {
+      "id": "RSP",
+      "block": "C",
+      "side": "T",
+      "dir": "out",
+      "pos": 0,
+      "text": [
+        "RSP",
+        "to m_apb_if"
+      ]
+    },
+    {
+      "id": "REQ",
+      "block": "I",
+      "side": "R",
+      "dir": "in",
+      "pos": 0,
+      "text": [
+        "REQ",
+        "from m_apb_if"
+      ]
+    },
+    {
+      "id": "TLA",
+      "block": "Q",
+      "side": "B",
+      "dir": "out",
+      "pos": 0,
+      "text": [
+        "TLA",
+        "TL-UL channel A"
+      ]
+    }
+  ],
+  "nets": [
+    {
+      "entry": "CRCLK",
+      "sinks": [
+        {
+          "id": "CK1",
+          "block": "Q",
+          "side": "L",
+          "pos": 0
+        }
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "REQ",
+      "name": "Internal request bundle; also goes to the FSM and to the channel A registers",
+      "category": "custom",
+      "active": "m_apb_if -> m_tlul_if",
+      "signals": "i_req_launch, i_req_wr, i_req_addr, i_req_wdata"
+    },
+    {
+      "id": "RSP",
+      "name": "Internal response bundle",
+      "category": "custom",
+      "active": "m_tlul_if -> m_apb_if",
+      "signals": "o_resp_valid, o_resp_err, o_resp_rdata"
+    },
+    {
+      "id": "TLA",
+      "name": "TL-UL channel A (request)",
+      "category": "handshake",
+      "active": "m_tlul_if -> TL-UL device",
+      "signals": "o_tlul_a_valid, o_tlul_a_opcode, o_tlul_a_param, o_tlul_a_size, o_tlul_a_source, o_tlul_a_address, o_tlul_a_mask, o_tlul_a_data, o_tlul_a_user; i_tlul_a_ready"
+    },
+    {
+      "id": "TLD",
+      "name": "TL-UL channel D (response)",
+      "category": "handshake",
+      "active": "TL-UL device -> m_tlul_if",
+      "signals": "i_tlul_d_valid, i_tlul_d_opcode, i_tlul_d_source, i_tlul_d_data, i_tlul_d_error; o_tlul_d_ready"
+    },
+    {
+      "id": "INTG",
+      "name": "Integrity codes, PARA_INTG_EN = 1 only",
+      "category": "custom",
+      "active": "u_intg_gen -> channel A registers",
+      "signals": "w_cmd_intg, w_data_intg"
+    },
+    {
+      "id": "LOAD",
+      "name": "Load enable and next state",
+      "category": "control",
+      "active": "TL-UL FSM -> channel A registers",
+      "signals": "w_load, w_fsm_tlul_nxt_state"
+    },
+    {
+      "id": "STATE",
+      "name": "State for response matching",
+      "category": "control",
+      "active": "TL-UL FSM -> response check",
+      "signals": "reg_fsm_tlul_current_state"
+    },
+    {
+      "id": "HIT",
+      "name": "Valid response of the own request",
+      "category": "control",
+      "active": "response check -> TL-UL FSM",
+      "signals": "w_resp_hit"
+    },
+    {
+      "id": "CRCLK",
+      "name": "Clock and reset",
+      "category": "custom",
+      "active": "SoC -> TOP",
+      "signals": "i_clk_core, i_rst_n_core"
+    }
+  ],
+  "legend_note": "A dashed outline is logic written directly in m_tlul_if, not an instance.",
+  "library_sha256": "15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C"
+}

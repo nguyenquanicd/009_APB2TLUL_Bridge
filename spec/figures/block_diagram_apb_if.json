@@ -1,0 +1,239 @@
+{
+  "page_name": "BLOCK_DIAGRAM",
+  "out_name": "block_diagram_apb_if.drawio",
+  "table_suffix": "",
+  "layout": {
+    "gap_h": 180,
+    "gap_v": 120,
+    "margin": 60,
+    "block_h": 60
+  },
+  "top": {
+    "frame_label": [
+      "APB side",
+      "(m_apb_if)"
+    ],
+    "block_label": [
+      "APB side",
+      "(m_apb_if)"
+    ],
+    "block_row": [
+      "APB side (m_apb_if)",
+      "APB completer side of the bridge.",
+      "Section 5.1"
+    ]
+  },
+  "frame_row": [
+    "APB side (m_apb_if) frame",
+    "APB completer side of the bridge.",
+    "Section 5.1"
+  ],
+  "frame_interfaces": [
+    "CRCLK",
+    "APBRQ",
+    "i_pprot_filter_en",
+    "REQ",
+    "APBRS",
+    "RSP"
+  ],
+  "blocks": [
+    {
+      "key": "F",
+      "label": [
+        "APB FSM",
+        "(function)"
+      ],
+      "width": 120,
+      "row": 0,
+      "col": 0,
+      "row_name": "APB FSM (function)",
+      "function": "States idle, busy and done; starts and ends the access phase. See Figure 10-1.",
+      "source": "Section 10.1",
+      "block_type": "function"
+    },
+    {
+      "key": "R",
+      "label": [
+        "Response registers",
+        "(function)"
+      ],
+      "width": 240,
+      "row": 0,
+      "col": 1,
+      "row_name": "Response registers (function)",
+      "function": "Hold ready, error and read data for the completion cycle.",
+      "source": "Section 5.1",
+      "block_type": "function"
+    },
+    {
+      "key": "L",
+      "label": [
+        "Legality check",
+        "(function)"
+      ],
+      "width": 200,
+      "row": 1,
+      "col": 0,
+      "row_name": "Legality check (function)",
+      "function": "Detects the setup phase, checks strobe, alignment and, with the filter on, the protection bits; raises a launch or a local error.",
+      "source": "Section 10.2",
+      "block_type": "function"
+    }
+  ],
+  "connectors": [
+    {
+      "id": "LCHK",
+      "src": "L",
+      "src_side": "T",
+      "dst": "F",
+      "dst_side": "B"
+    },
+    {
+      "id": "BUSY",
+      "src": "F",
+      "src_side": "R",
+      "dst": "R",
+      "dst_side": "L"
+    }
+  ],
+  "externals": [
+    {
+      "id": "CRCLK",
+      "block": "F",
+      "side": "T",
+      "dir": "in",
+      "pos": 0,
+      "text": [
+        "CRCLK",
+        "i_clk_core, i_rst_n_core"
+      ]
+    },
+    {
+      "id": "APBRQ",
+      "block": "L",
+      "side": "L",
+      "dir": "in",
+      "pos": 0,
+      "text": [
+        "APBRQ",
+        "APB request"
+      ]
+    },
+    {
+      "id": "i_pprot_filter_en",
+      "block": "L",
+      "side": "B",
+      "dir": "in",
+      "pos": 0,
+      "text": [
+        "i_pprot_filter_en"
+      ]
+    },
+    {
+      "id": "REQ",
+      "block": "L",
+      "side": "R",
+      "dir": "out",
+      "pos": 0,
+      "text": [
+        "REQ",
+        "to m_tlul_if"
+      ]
+    },
+    {
+      "id": "APBRS",
+      "block": "R",
+      "side": "R",
+      "dir": "out",
+      "pos": 0,
+      "text": [
+        "APBRS",
+        "APB completion"
+      ]
+    },
+    {
+      "id": "RSP",
+      "block": "R",
+      "side": "R",
+      "dir": "in",
+      "pos": 1,
+      "text": [
+        "RSP",
+        "from m_tlul_if"
+      ]
+    }
+  ],
+  "nets": [
+    {
+      "entry": "CRCLK",
+      "sinks": [
+        {
+          "id": "CK1",
+          "block": "R",
+          "side": "T",
+          "pos": 0
+        }
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "APBRQ",
+      "name": "APB request signals",
+      "category": "bus",
+      "active": "APB requester -> m_apb_if",
+      "signals": "i_apb_psel, i_apb_penable, i_apb_pwrite, i_apb_paddr, i_apb_pprot, i_apb_pstrb, i_apb_pwdata"
+    },
+    {
+      "id": "APBRS",
+      "name": "APB completion signals",
+      "category": "bus",
+      "active": "m_apb_if -> APB requester",
+      "signals": "o_apb_pready, o_apb_pslverr, o_apb_prdata"
+    },
+    {
+      "id": "i_pprot_filter_en",
+      "name": "Synchronized filter level",
+      "category": "control",
+      "active": "m_ctrl_sync -> m_apb_if",
+      "signals": "i_pprot_filter_en"
+    },
+    {
+      "id": "REQ",
+      "name": "Internal request bundle",
+      "category": "custom",
+      "active": "m_apb_if -> m_tlul_if",
+      "signals": "o_req_launch, o_req_wr, o_req_addr, o_req_wdata"
+    },
+    {
+      "id": "RSP",
+      "name": "Internal response bundle; the valid also goes to the APB FSM",
+      "category": "custom",
+      "active": "m_tlul_if -> m_apb_if",
+      "signals": "i_resp_valid, i_resp_err, i_resp_rdata"
+    },
+    {
+      "id": "LCHK",
+      "name": "Launch or local error; the local error also goes to the response registers",
+      "category": "control",
+      "active": "legality check -> APB FSM",
+      "signals": "w_req_launch, w_local_err"
+    },
+    {
+      "id": "BUSY",
+      "name": "State that accepts the response",
+      "category": "control",
+      "active": "APB FSM -> response registers",
+      "signals": "reg_fsm_apb_current_state"
+    },
+    {
+      "id": "CRCLK",
+      "name": "Clock and reset",
+      "category": "custom",
+      "active": "SoC -> TOP",
+      "signals": "i_clk_core, i_rst_n_core"
+    }
+  ],
+  "legend_note": "A dashed outline is logic written directly in m_apb_if, not an instance.",
+  "library_sha256": "15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C"
+}

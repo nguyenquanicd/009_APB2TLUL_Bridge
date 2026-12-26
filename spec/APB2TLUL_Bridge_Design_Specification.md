@@ -207,7 +207,15 @@ Internal interface between the modules (all wires, no register crosses the bound
 
 ![Block diagram of m_apb_tlul_bridge](figures/block_diagram.svg)
 
-*Figure 5-1. Source: `figures/block_diagram.json`, generated as TikZ (`figures/block_diagram.tex`) by `scripts/vlsit_block_diagram.py`. The figure shows version 0.1; the control synchronizer and the integrity generator are described in the table above.*
+*Figure 5-1. Top level with its three instances. Source: `figures/block_diagram.json` and `figures/block_diagram.drawio`; the tab BLOCK_INFORMATION of the draw.io file lists the blocks and every signal of each interface.*
+
+![Block diagram of m_apb_if](figures/block_diagram_apb_if.svg)
+
+*Figure 5-2. Inside of `m_apb_if`. A dashed outline is logic written directly in the module. Source: `figures/block_diagram_apb_if.json` and `figures/block_diagram_apb_if.drawio`.*
+
+![Block diagram of m_tlul_if](figures/block_diagram_tlul_if.svg)
+
+*Figure 5-3. Inside of `m_tlul_if`. `u_intg_gen` exists only when PARA_INTG_EN = 1. The bundle REQ also goes to the FSM and to the channel A registers. Source: `figures/block_diagram_tlul_if.json` and `figures/block_diagram_tlul_if.drawio`.*
 
 ### 5.3 Transaction and dataflow
 
@@ -442,6 +450,10 @@ There are two small FSMs, one in each module. Names follow REF-003 ENM-04 and EN
 | ENUM_ST_BUSY | Legal request launched | Waits for w_resp_valid | w_resp_valid = 1: ENUM_ST_DONE | At that edge reg_pready, reg_pslverr and reg_prdata load the response |
 | ENUM_ST_DONE | Response loaded, or local error | o_apb_pready = 1 for one cycle | Next cycle: ENUM_ST_IDLE | reg_pready and reg_pslverr cleared at the edge that leaves the state |
 
+![APB FSM](figures/fsm_apb.svg)
+
+*Figure 10-1. APB FSM. An arrow without a label is the implicit hold. Source: `figures/fsm_apb.json` and `figures/fsm_apb.drawio`; the tab CONDITION_MAPPING gives the exact condition of every label.*
+
 **TL-UL FSM** (`m_tlul_if`, `reg_fsm_tlul_current_state`, 2 bits):
 
 | Mode/state | Entry condition | Behavior | Exit condition | Outputs / side effects |
@@ -449,6 +461,10 @@ There are two small FSMs, one in each module. Names follow REF-003 ENM-04 and EN
 | ENUM_ST_IDLE | Reset release, or response taken | No request outstanding | w_req_launch = 1: ENUM_ST_REQ | At that edge reg_a_valid, reg_a_rd, reg_a_addr, reg_a_data load |
 | ENUM_ST_REQ | Request launched | o_tlul_a_valid = 1; channel A stable | i_tlul_a_ready = 1 with a valid response in the same cycle: ENUM_ST_IDLE; i_tlul_a_ready = 1 without response: ENUM_ST_WAIT | reg_a_valid cleared when the request is accepted |
 | ENUM_ST_WAIT | Request accepted | Waits for the response | Valid response: ENUM_ST_IDLE | w_resp_valid = 1 in the exit cycle |
+
+![TL-UL FSM](figures/fsm_tlul.svg)
+
+*Figure 10-2. TL-UL FSM. An arrow without a label is the implicit hold. Source: `figures/fsm_tlul.json` and `figures/fsm_tlul.drawio`; the tab CONDITION_MAPPING gives the exact condition of every label.*
 
 A response counts only when its d_source equals PARA_SRC_ID, and only in ENUM_ST_WAIT, or in ENUM_ST_REQ together with i_tlul_a_ready = 1. A d_valid in any other state is an orphan and is discarded (REQ-FUNC-007). A d_valid with another d_source is discarded in every state (REQ-ERR-005): in the acceptance cycle the FSM still goes to ENUM_ST_WAIT, and in ENUM_ST_WAIT it stays there.
 
@@ -562,7 +578,28 @@ All errors reported to the APB side (ERR-001 to ERR-004 and ERR-007) give the sa
 | PPA-002 | Area | TBD-002 (105 flip-flops at PARA_ADDR_W = 32: 30 address, 32 write data, 32 read data, 9 control, 2 synchronizer; 14 more with PARA_INTG_EN = 1; counted by TEST-017) | Library chosen by the integrator | Cell area report | Goal |
 | PPA-003 | Dynamic and leakage power | TBD-002 | Activity and corner chosen by the integrator | Power analysis | Goal |
 
-No timing closure is claimed from RTL alone. The early-launch choice puts the legality check (PSTRB, PADDR[1:0], PPROT[1:0]) and the Setup detection in front of the enable of about 66 channel-A flip-flops; this is the critical path to watch (section 17.1.2).
+No timing closure is claimed from RTL alone. The early-launch choice puts the legality check (PSTRB, PADDR[1:0], PPROT[1:0]) and the Setup detection in front of the enable of about 66 channel-A flip-flops; this is the critical path to watch (sections 13.2 and 17.1.2).
+
+### 13.1 Frequency and combinational logic depth targets
+
+| Target ID | Clock domain | Target frequency (period) | Hard / goal | Usable logic time per stage | Maximum combinational depth per register-to-register stage | Input and output logic budget | Technology basis | Source |
+|---|---|---|---|---|---|---|---|---|
+| FREQ-001 | CLK-CORE | 200 MHz (5.0 ns) | Goal | About 2.2 ns on the input paths: 5.0 ns minus 2.5 ns external delay, 0.25 ns uncertainty and 0.05 ns setup | 16 levels of two-input gates, also from an input port to a register | 50 percent of the period outside the IP for inputs, 60 percent for outputs, as in the SDC template | Independent of a technology: one level is one two-input gate, which allows about 0.14 ns per level with its wire. The setup time is an estimate | ASM-008 (proposed by the author) |
+
+The target is an assumption, because no library, corner or SoC clock is known yet (OI-004, TBD-002). The bridge has almost no register-to-register logic; the input paths of 13.2 set the frequency.
+
+### 13.2 Deep combinational paths and architecture decisions
+
+The depth is counted on the netlist of Yosys, mapped to two-input AND, OR, XOR and multiplexer cells, at PARA_ADDR_W = 32 and PARA_SRC_W = 8, for PARA_INTG_EN = 0 and 1. It shows the structure and is not a timing result; another mapping changes a value by about one level.
+
+| Path ID | Block / function | Start register -> end register | Estimated depth (method) | Target | Decision | Latency or interface impact | Requirement |
+|---|---|---|---|---|---|---|---|
+| DP-001 | Setup detection, legality check and PPROT filter to the launch of the request | APB input ports -> reg_a_valid and both FSM state registers; a local error also goes to reg_pready, reg_pslverr and reg_prdata | 13 levels to reg_a_valid, 12 to the states, at most 11 to the response registers (Yosys netlist) | FREQ-001 | Meets the target. No register is added, because early launch saves one cycle per transfer (DEC-002) | None | REQ-PERF-001 |
+| DP-002 | Same check to the load enable of the channel A payload, 63 flip-flops, 77 with PARA_INTG_EN = 1 | APB input ports -> reg_a_addr, reg_a_data, reg_a_rd (enable) | 9 levels plus the fan-out tree (Yosys netlist) | FREQ-001 | Meets the target. The physical flow buffers or duplicates the enable | None | REQ-PERF-001 |
+| DP-003 | Response check: source and opcode compare, error, read data gating | TL-UL channel D input ports -> reg_prdata, reg_pslverr, reg_pready | 10 levels (Yosys netlist) | FREQ-001 | Meets the target | None | REQ-ERR-003, REQ-ERR-004 |
+| DP-004 | Integrity parity trees, PARA_INTG_EN = 1 | APB input ports -> reg_cmd_intg, reg_data_intg (data) | 6 levels (Yosys netlist) | FREQ-001 | Meets the target. The codes are calculated before the registers, so that the outputs stay flip-flop outputs | None | REQ-FUNC-009, REQ-IF-003 |
+
+If the integrator needs a higher frequency, or a larger external delay on the APB side, DP-001 is the first path to fail. The remedy is a register stage on the APB inputs; it costs one more Access cycle and needs a change of REQ-PERF-001 to REQ-PERF-004.
 
 ## 14. RTL implementation contract
 
@@ -695,7 +732,7 @@ Assertions and coverage live outside the synthesis file list. The checkers sampl
 
 #### 17.1.3 Timing exception inventory
 
-The longest combinational path has 12 levels of two-input gates in CFG-BASE and CFG-INTG (Yosys, technology-independent, TEST-017). Together with the example of 5 ns and a 50 percent external budget this leaves about 0.2 ns per level including setup and fan-out; the integrator checks it with the real library. All other paths are single-cycle.
+The longest combinational path has 12 to 13 levels of two-input gates, depending on the mapping (TEST-017, section 13.2). The integrator checks it with the real library. All other paths are single-cycle.
 
 | Exception ID | Type / SDC command | From | Through | To | Value and setup/hold/min/max meaning | Mode / condition | Technical rationale |
 |---|---|---|---|---|---|---|---|
@@ -775,6 +812,7 @@ The longest combinational path has 12 levels of two-input gates in CFG-BASE and 
 | ASM-004 | Assumption | The module is named `m_apb_tlul_bridge`; TL-UL ports use the tag `tlul` | Section 6.2 | Announced to the designer, not contested |
 | ASM-005 | Assumption | A width parameter PARA_A_USER_W is needed to declare o_tlul_a_user; it was not in the parameter list the designer approved (answer 4A). The parameter PARA_A_USER was removed on 2026-10-18 and o_tlul_a_user is driven to '0 | One extra parameter, no behavior | Confirmed by the designer, 2026-10-18; default width 1 (lowest) because the bits carry a fixed value without the integrity |
 | ASM-006 | Assumption | The real-world applications of section 1.4 are proposed by the author from the common industrial use of this kind of block and confirmed by the user | Section 1.4 only; no requirement depends on them | Confirmed by the user, 2026-11-02 |
+| ASM-008 | Assumption | Target of 200 MHz with at most 16 levels of two-input gates per stage, and 50 percent of the period outside the IP on the inputs | Section 13.1 and the example values of the SDC template | Proposed by the author, 2026-12-27; to be confirmed by the user or the integrator |
 | DEC-001 | Decision | Only full-strobe writes (PSTRB = 4'b1111) and word-aligned addresses are accepted; every other write PSTRB (including 4'b0000) and every misaligned address returns PSLVERR with no TL-UL request | Partial writes are not available through this bridge. TL-UL PutPartialData is never issued | Confirmed by the designer, 2026-10-18 |
 | DEC-002 | Decision | Single outstanding request; early launch: the request is captured at the Setup edge so that channel A is valid in the first Access cycle | 3 Access cycles with a prompt device; a_valid comes from a flop | Confirmed by the designer, 2026-10-18 |
 | DEC-003 | Decision | No timeout and no drain mechanism; the SoC watchdog handles a device that never answers, or that never answers with the d_source of the request | The APB Requester waits indefinitely (ERR-006) | Confirmed by the designer, 2026-10-18 |
@@ -797,7 +835,7 @@ The longest combinational path has 12 levels of two-input gates in CFG-BASE and 
 | DEP-002 | Dependency | A reset controller that releases the reset synchronously to i_clk_core and resets the APB Requester and the TL-UL side (fabric and device) together with the bridge, in the sequence of section 7.3; this is mandatory. REF-002 notes that TileLink 1.7.1 asks hosts to hold valid low for 100 cycles in reset; the bridge drives valid low while reset is asserted, the length is set by the SoC | REQ-RESET-001, REQ-RESET-002 | Integration |
 | DEP-003 | Dependency | The integrator counts the source bits N that the M:1 sockets between the bridge and the device add, and keeps PARA_SRC_ID below 2^(PARA_SRC_W - N) | A larger value hangs every legal access (section 8, ERR-006) | Integration |
 | TBD-001 | Closed | Layout and width of a_user | Section 9.1: tl_a_user_t of REF-007, 23 bits | Closed 2026-12-26 with DEC-017 |
-| TBD-002 | Open decision | Frequency, area and power targets depend on library and corner | Section 13 goals | Needs the integrator |
+| TBD-002 | Open decision | Frequency, area and power targets depend on library and corner | Section 13 goals | Working assumption ASM-008 until the integrator decides |
 | OI-001 | Closed | OpenTitan devices that check the integrity answer a request without it with d_error | PARA_INTG_EN = 1 is required for such devices | Closed 2026-12-26 with DEC-017 |
 | OI-002 | Open item | Whether an APB master can ever issue a first Access cycle without a preceding Setup phase in the target SoC (ASM-001) | A hang would result | Integration check |
 | OI-003 | Open item | The base TileLink specification (REF-006) was not available to the author | REF-005 section references are not cross-checked | User to supply the PDF |

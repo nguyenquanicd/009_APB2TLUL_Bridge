@@ -1,0 +1,104 @@
+{
+  "page_name": "FSM_APB",
+  "out_name": "fsm_apb.drawio",
+  "function": "APB transfer control",
+  "initial": "ENUM_ST_IDLE",
+  "reset": {
+    "signal": "i_rst_n_core",
+    "active_level": "low"
+  },
+  "state_pattern": "^ENUM_ST_[A-Z]+$",
+  "states": [
+    {
+      "name": "ENUM_ST_IDLE",
+      "conditional_exit": true,
+      "hold_conditions": []
+    },
+    {
+      "name": "ENUM_ST_BUSY",
+      "conditional_exit": true,
+      "hold_conditions": []
+    },
+    {
+      "name": "ENUM_ST_DONE",
+      "conditional_exit": false,
+      "hold_conditions": []
+    }
+  ],
+  "transitions": [
+    {
+      "src": "ENUM_ST_IDLE",
+      "dst": "ENUM_ST_IDLE",
+      "label": "",
+      "route_type": "curved",
+      "route_side": "top"
+    },
+    {
+      "src": "ENUM_ST_IDLE",
+      "dst": "ENUM_ST_BUSY",
+      "label": "legal request",
+      "route_type": "straight"
+    },
+    {
+      "src": "ENUM_ST_IDLE",
+      "dst": "ENUM_ST_DONE",
+      "label": "local error",
+      "route_type": "curved"
+    },
+    {
+      "src": "ENUM_ST_BUSY",
+      "dst": "ENUM_ST_BUSY",
+      "label": "",
+      "route_type": "curved",
+      "route_side": "top"
+    },
+    {
+      "src": "ENUM_ST_BUSY",
+      "dst": "ENUM_ST_DONE",
+      "label": "response",
+      "route_type": "straight"
+    },
+    {
+      "src": "ENUM_ST_DONE",
+      "dst": "ENUM_ST_IDLE",
+      "label": "always",
+      "route_type": "curved"
+    }
+  ],
+  "condition_aliases": [
+    {
+      "label": "legal request",
+      "expression": "w_req_launch"
+    },
+    {
+      "label": "local error",
+      "expression": "w_local_err"
+    },
+    {
+      "label": "response",
+      "expression": "i_resp_valid"
+    },
+    {
+      "label": "always",
+      "expression": "1'b1"
+    }
+  ],
+  "layout": {
+    "margin": 160,
+    "fast_search": true,
+    "positions": {
+      "ENUM_ST_IDLE": [
+        300,
+        260
+      ],
+      "ENUM_ST_BUSY": [
+        760,
+        260
+      ],
+      "ENUM_ST_DONE": [
+        530,
+        560
+      ]
+    }
+  }
+}
