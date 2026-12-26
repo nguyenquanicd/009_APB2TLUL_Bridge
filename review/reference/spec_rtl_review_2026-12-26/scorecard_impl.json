@@ -1,0 +1,110 @@
+{
+  "ip": "m_apb_tlul_bridge",
+  "reviewed_spec": "spec/APB2TLUL_Bridge_Design_Specification.md",
+  "date": "2026-12-26",
+  "areas": [
+    {
+      "id": "application_fit",
+      "weight": 1,
+      "score": 3,
+      "justification": "Follows the specification and its limits."
+    },
+    {
+      "id": "features",
+      "weight": 1,
+      "score": 5,
+      "justification": "All six features are implemented."
+    },
+    {
+      "id": "functions",
+      "weight": 1.5,
+      "score": 3,
+      "justification": "Matches the specification; PB-01."
+    },
+    {
+      "id": "interfaces",
+      "weight": 1.5,
+      "score": 5,
+      "justification": "32 of 32 ports and 6 of 6 parameters match."
+    },
+    {
+      "id": "clock_reset_cdc",
+      "weight": 1.5,
+      "score": 4,
+      "justification": "Clean single domain; PB-02 outside the contract."
+    },
+    {
+      "id": "parameters",
+      "weight": 1,
+      "score": 2,
+      "justification": "PB-03: requirement not implemented."
+    },
+    {
+      "id": "data_representation",
+      "weight": 0.5,
+      "score": 5,
+      "justification": "No width error found."
+    },
+    {
+      "id": "asic_feasibility",
+      "weight": 1.5,
+      "score": 4,
+      "justification": "No latch, loop or gated clock; no synthesis run."
+    },
+    {
+      "id": "sdc_timing",
+      "weight": 1.5,
+      "score": 1,
+      "justification": "No SDC and no timing result."
+    },
+    {
+      "id": "area_power",
+      "weight": 1,
+      "score": 3,
+      "justification": "103 flip-flops (proxy, counted from the RTL)."
+    },
+    {
+      "id": "performance",
+      "weight": 1.5,
+      "score": 5,
+      "justification": "All cycle counts reproduced in simulation."
+    },
+    {
+      "id": "software_ease",
+      "weight": 1,
+      "score": 4,
+      "justification": "Nothing to program."
+    },
+    {
+      "id": "dft",
+      "weight": 1,
+      "score": 4,
+      "justification": "Scan-friendly by reading; no tool run."
+    },
+    {
+      "id": "security_ras",
+      "weight": 1,
+      "score": 3,
+      "justification": "As specified."
+    },
+    {
+      "id": "verification_quality",
+      "weight": 1.5,
+      "score": 2,
+      "justification": "F-01, F-02, F-03."
+    },
+    {
+      "id": "documentation",
+      "weight": 0.5,
+      "score": 2,
+      "justification": "F-04."
+    },
+    {
+      "id": "integration_effort",
+      "weight": 1,
+      "score": 3,
+      "justification": "Clean RTL, but the flow must be repaired."
+    }
+  ],
+  "findings": []
+}

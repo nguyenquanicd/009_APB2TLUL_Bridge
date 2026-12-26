@@ -24,7 +24,8 @@
 // stimulus is legal. The testbench masks three of them on purpose (inputs i_tb_*):
 //   i_tb_orphan   : an orphan response is injected, so respMustHaveReq is not checked in that cycle;
 //   i_tb_fault    : a wrong d_opcode or d_source is injected, so respOpcode and the source match are
-//                   not checked, while the bridge must still report PSLVERR (CROSS-01 stays on);
+//                   not checked, while the bridge must still report PSLVERR for the opcode and
+//                   discard the foreign source (CROSS-01 stays on);
 //   i_chk_pstrb_rd: 0 while a read is driven with a non-zero PSTRB to test that the bridge ignores it.
 // -----------------------------------------------------------------------------------------------
 module apb_tlul_protocol_assertions #(
@@ -228,13 +229,13 @@ module apb_tlul_protocol_assertions #(
       chk(22, fire, ~pending);
 
       // ============================== TL-UL channel D ==============================
-      resp_real = resp & (pending | fire);
       cur_rd    = fire ? (a_opcode == 3'b100) : st_rd;
       cur_src   = fire ? a_source : st_src;
+      resp_real = resp & (pending | fire) & (d_source === cur_src);
       cur_size  = fire ? a_size : st_size;
       chk(23, resp & ~i_tb_orphan, pending | fire);
       chk(24, resp_real & ~i_tb_fault, d_opcode === (cur_rd ? 3'b001 : 3'b000));
-      chk(25, resp_real & ~i_tb_fault, d_source === cur_src);
+      chk(25, resp & (pending | fire) & ~i_tb_fault, d_source === cur_src);
       chk(26, resp_real, (d_size === cur_size) && (d_param === 3'b000));
       chk(27, d_valid, ((^{d_opcode, d_size, d_source, d_error}) !== 1'bx) &&
                        ((d_opcode != 3'b001) || d_error || ((^d_data) !== 1'bx)));
@@ -261,10 +262,9 @@ module apb_tlul_protocol_assertions #(
       psel_q = 1'b0; penable_q = 1'b0; pready_q = 1'b0; av_q = 1'b0; ar_q = 1'b0;
     end else begin
       x_valid = 1'b0;
-      resp_real = resp & (pending | fire);
+      resp_real = resp & (pending | fire) & (d_source === (fire ? a_source : st_src));
       if (resp_real) begin
-        exp_err = d_error | (d_opcode !== ((fire ? (a_opcode == 3'b100) : st_rd) ? 3'b001 : 3'b000)) |
-                  (d_source !== (fire ? a_source : st_src));
+        exp_err = d_error | (d_opcode !== ((fire ? (a_opcode == 3'b100) : st_rd) ? 3'b001 : 3'b000));
         x_valid = 1'b1;
         x_err   = exp_err;
         x_data  = ((fire ? (a_opcode == 3'b100) : st_rd) & ~exp_err) ? d_data : 32'h0;

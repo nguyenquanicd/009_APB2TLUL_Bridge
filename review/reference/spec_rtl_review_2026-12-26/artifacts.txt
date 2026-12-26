@@ -1,0 +1,3 @@
+ARTEFACTS 0 in 0 kinds: 
+MISSING   lint, cdc, rdc, sdc, synthesis, verification
+SCAN      C:/AIUsage/sessions/2026-12-26_apb2tlul-review/data/artifacts.json

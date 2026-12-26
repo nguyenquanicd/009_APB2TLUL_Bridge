@@ -98,16 +98,17 @@ module m_tlul_if #(
   assign w_load = i_req_launch & (reg_fsm_tlul_current_state == ENUM_ST_IDLE);
 
   // A response counts only for an accepted request: in WAIT, or in REQ in the cycle of acceptance.
-  // A d_valid at any other time is an orphan response and is discarded.
+  // A d_valid at any other time is an orphan response and is discarded. A response whose d_source
+  // is not the constant source identifier belongs to another request and is discarded as well.
   assign w_resp_hit = i_tlul_d_valid & reg_d_ready &
+                      (i_tlul_d_source == PARA_SRC_ID[PARA_SRC_W-1:0]) &
                       (((reg_fsm_tlul_current_state == ENUM_ST_REQ) & i_tlul_a_ready) |
                        (reg_fsm_tlul_current_state == ENUM_ST_WAIT));
 
-  // Response check: a Get expects AccessAckData and a write expects AccessAck; d_source must echo
-  // the constant source identifier; d_error is an error response. Any failure gives an error.
+  // Response check: a Get expects AccessAckData and a write expects AccessAck;
+  // d_error is an error response. Any failure gives an error.
   assign w_exp_opcode = reg_a_rd ? LPARA_D_ACK_DATA[2:0] : '0;
-  assign w_resp_err   = i_tlul_d_error | (i_tlul_d_opcode != w_exp_opcode) |
-                        (i_tlul_d_source != PARA_SRC_ID[PARA_SRC_W-1:0]);
+  assign w_resp_err   = i_tlul_d_error | (i_tlul_d_opcode != w_exp_opcode);
 
   // Response bundle for the APB side: read data only for an error-free read, zero otherwise.
   assign o_resp_valid = w_resp_hit;

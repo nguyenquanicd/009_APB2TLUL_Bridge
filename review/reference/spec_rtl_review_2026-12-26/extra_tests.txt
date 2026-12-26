@@ -1,0 +1,619 @@
+Additional review tests, 2026-12-26. RTL commit 654f01e, files unchanged (SHA-256 compared before and after).
+
+==== formal_bmc
+SBY  8:24:23 [bmc] summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:04 (4)
+SBY  8:24:23 [bmc] summary: Elapsed process time unvailable on Windows
+SBY  8:24:23 [bmc] summary: engine_0 (smtbmc) returned pass
+SBY  8:24:23 [bmc] summary: engine_0 did not produce any traces
+SBY  8:24:23 [bmc] DONE (PASS, rc=0)
+rc=0
+
+==== formal_cover
+SBY  8:24:22 [cover] summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:03 (3)
+SBY  8:24:22 [cover] summary: Elapsed process time unvailable on Windows
+SBY  8:24:22 [cover] summary: engine_0 (smtbmc) returned pass
+SBY  8:24:22 [cover] summary: cover trace: cover\engine_0\trace0.vcd
+SBY  8:24:22 [cover] summary:   reached cover statement fv_top.c_read at fv_top.sv:54.7-54.85 step 3
+SBY  8:24:22 [cover] summary: cover trace: cover\engine_0\trace1.vcd
+SBY  8:24:22 [cover] summary:   reached cover statement fv_top.c_stall at fv_top.sv:56.7-56.65 step 3
+SBY  8:24:22 [cover] summary: cover trace: cover\engine_0\trace2.vcd
+SBY  8:24:22 [cover] summary:   reached cover statement fv_top.c_b2b at fv_top.sv:55.7-55.55 step 3
+SBY  8:24:22 [cover] DONE (PASS, rc=0)
+rc=0
+
+==== formal_negative
+SBY  8:24:22 [negative] engine_0: ##   0:00:00  Assert failed in fv_top: a_neg
+SBY  8:24:22 [negative] summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:03 (3)
+SBY  8:24:22 [negative] summary: Elapsed process time unvailable on Windows
+SBY  8:24:22 [negative] summary: engine_0 (smtbmc) returned FAIL
+SBY  8:24:22 [negative] summary: counterexample trace: negative\engine_0\trace.vcd
+SBY  8:24:22 [negative] summary:   failed assertion fv_top.a_neg at fv_top.sv:58.7-58.52 step 3
+SBY  8:24:22 [negative] DONE (FAIL, rc=2)
+rc=2
+
+==== formal_prove
+SBY  8:24:25 [prove] summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:05 (5)
+SBY  8:24:25 [prove] summary: Elapsed process time unvailable on Windows
+SBY  8:24:25 [prove] summary: engine_0 (abc pdr) returned PASS
+SBY  8:24:25 [prove] summary: engine_0 did not produce any traces
+SBY  8:24:25 [prove] DONE (PASS, rc=0)
+rc=0
+
+==== old_regression_mut_op
+T1: latency combinations
+T2: strobes
+T3: misaligned addresses
+T4: response errors
+T5: orphan responses
+T6: back-to-back transfers
+T7: reset during a transfer
+T8: 400 random transfers, seed 1
+---- protocol assertions: 36 checks, hits = how often the antecedent was true
+  APB-01 PENABLE only with PSEL (IHI0024D 4.1)                                 hits    2192  fails 0
+  APB-02 Setup lasts one cycle, then Access (4.1)                              hits     570  fails 0
+  APB-03 Access holds until PREADY (3.1, 4.1)                                  hits    1622  fails 0
+  APB-04 address, control, data stable during a transfer (3.1, 4.1)            hits    2192  fails 0
+  APB-05 PSTRB all LOW on a read (3.2)                                         hits     334  fails 0
+  APB-06 request signals known when PSEL (Appendix A)                          hits    2762  fails 0
+  APB-07 PREADY known in Access, PSLVERR and PRDATA known at the end (A, 3.4)  hits    2192  fails 0
+  APB-08 PSLVERR only together with PREADY (3.4)                               hits     210  fails 0
+  APB-09 BRIDGE: PREADY only in the Access phase (REQ-IF-004)                  hits     569  fails 0
+  APB-10 PENABLE LOW after a completed transfer (4.1)                          hits     569  fails 0
+  APB-11 PENABLE LOW in the first cycle of PSEL (4.1)                          hits     346  fails 0
+  APB-12 BRIDGE: an Access phase ends within MAX_WAIT cycles                   hits    1623  fails 0
+  APB-13 BRIDGE: PREADY is high for one cycle only (REQ-IF-004)                hits     569  fails 0
+  APB-14 BRIDGE: PREADY and PSLVERR are LOW in reset (REQ-RESET-001)           hits       4  fails 0
+  TL-01 legalAOpcode: Get, PutFullData or PutPartialData                       hits    1011  fails 0
+  TL-02 legalAParam: a_param is 0                                              hits    1011  fails 0
+  TL-03 sizeMatchesMask: 2^a_size equals the number of mask bits               hits    1011  fails 0
+  TL-04 addrSizeAligned: a_address aligned to a_size                           hits    1011  fails 0
+  TL-05 contigMask: a_mask contiguous for Get and PutFullData                  hits    1011  fails 0
+  TL-06 aKnown: channel A fields are not X when a_valid                        hits    1011  fails 0
+  TL-07 handshake signals are not X after reset (a/d valid/ready)              hits    3148  fails 0
+  TL-08 channel A stable until a_ready (valid and every field)                 hits     571  fails 0
+  TL-09 pendingReqPerSrc: one outstanding request                              hits     440  fails 0
+  TL-10 respMustHaveReq: a response needs an accepted request                  hits     438  fails 0
+  TL-11 respOpcode: AccessAckData for Get, AccessAck otherwise                 hits     389  fails 0
+  TL-12 d_source returns the source of the request                             hits     389  fails 0
+  TL-13 respSzEqReqSz and legalDParam: d_size equals a_size, d_param is 0      hits     439  fails 0
+  TL-14 dKnown: channel D fields are not X when d_valid                        hits     454  fails 0
+  TL-15 BRIDGE: d_ready is high from the first cycle after reset               hits    3148  fails 0
+  TL-16 BRIDGE: a request starts only after an APB Setup phase                 hits     440  fails 0
+  TL-17 BRIDGE: a_source is the constant PARA_SRC_ID                           hits    1011  fails 0
+  TL-18 BRIDGE: size 4 bytes, full mask, Get or PutFullData, a_user 0          hits    1011  fails 0
+  TL-19 reset: a_valid and d_ready are LOW (TileLink 3.2.2, REQ-RESET-001)     hits       4  fails 0
+  CROSS-01 the APB completion reflects the TL-UL response (PSLVERR, PRDATA)    hits     439  fails 0
+  CROSS-02 an illegal APB request: no TL-UL request, PSLVERR in the next cycle hits     130  fails 0
+  CROSS-03 a legal APB request becomes the matching TL-UL request              hits     440  fails 0
+---- assertion failures: 0, assertions never exercised: 0
+TB PASS: apb_tlul_bridge, 440 TL-UL requests, 36 protocol assertions, ADDR_W=32 SRC_W=8 SRC_ID=0
+verificationtb_apb_tlul_bridge.sv:516: $finish called at 31546000 (1ps)
+rc=0
+
+==== old_regression_mut_src
+T1: latency combinations
+T2: strobes
+T3: misaligned addresses
+T4: response errors
+T5: orphan responses
+T6: back-to-back transfers
+T7: reset during a transfer
+T8: 400 random transfers, seed 1
+---- protocol assertions: 36 checks, hits = how often the antecedent was true
+  APB-01 PENABLE only with PSEL (IHI0024D 4.1)                                 hits    2192  fails 0
+  APB-02 Setup lasts one cycle, then Access (4.1)                              hits     570  fails 0
+  APB-03 Access holds until PREADY (3.1, 4.1)                                  hits    1622  fails 0
+  APB-04 address, control, data stable during a transfer (3.1, 4.1)            hits    2192  fails 0
+  APB-05 PSTRB all LOW on a read (3.2)                                         hits     334  fails 0
+  APB-06 request signals known when PSEL (Appendix A)                          hits    2762  fails 0
+  APB-07 PREADY known in Access, PSLVERR and PRDATA known at the end (A, 3.4)  hits    2192  fails 0
+  APB-08 PSLVERR only together with PREADY (3.4)                               hits     210  fails 0
+  APB-09 BRIDGE: PREADY only in the Access phase (REQ-IF-004)                  hits     569  fails 0
+  APB-10 PENABLE LOW after a completed transfer (4.1)                          hits     569  fails 0
+  APB-11 PENABLE LOW in the first cycle of PSEL (4.1)                          hits     346  fails 0
+  APB-12 BRIDGE: an Access phase ends within MAX_WAIT cycles                   hits    1623  fails 0
+  APB-13 BRIDGE: PREADY is high for one cycle only (REQ-IF-004)                hits     569  fails 0
+  APB-14 BRIDGE: PREADY and PSLVERR are LOW in reset (REQ-RESET-001)           hits       4  fails 0
+  TL-01 legalAOpcode: Get, PutFullData or PutPartialData                       hits    1011  fails 0
+  TL-02 legalAParam: a_param is 0                                              hits    1011  fails 0
+  TL-03 sizeMatchesMask: 2^a_size equals the number of mask bits               hits    1011  fails 0
+  TL-04 addrSizeAligned: a_address aligned to a_size                           hits    1011  fails 0
+  TL-05 contigMask: a_mask contiguous for Get and PutFullData                  hits    1011  fails 0
+  TL-06 aKnown: channel A fields are not X when a_valid                        hits    1011  fails 0
+  TL-07 handshake signals are not X after reset (a/d valid/ready)              hits    3148  fails 0
+  TL-08 channel A stable until a_ready (valid and every field)                 hits     571  fails 0
+  TL-09 pendingReqPerSrc: one outstanding request                              hits     440  fails 0
+  TL-10 respMustHaveReq: a response needs an accepted request                  hits     438  fails 0
+  TL-11 respOpcode: AccessAckData for Get, AccessAck otherwise                 hits     389  fails 0
+  TL-12 d_source returns the source of the request                             hits     389  fails 0
+  TL-13 respSzEqReqSz and legalDParam: d_size equals a_size, d_param is 0      hits     439  fails 0
+  TL-14 dKnown: channel D fields are not X when d_valid                        hits     454  fails 0
+  TL-15 BRIDGE: d_ready is high from the first cycle after reset               hits    3148  fails 0
+  TL-16 BRIDGE: a request starts only after an APB Setup phase                 hits     440  fails 0
+  TL-17 BRIDGE: a_source is the constant PARA_SRC_ID                           hits    1011  fails 0
+  TL-18 BRIDGE: size 4 bytes, full mask, Get or PutFullData, a_user 0          hits    1011  fails 0
+  TL-19 reset: a_valid and d_ready are LOW (TileLink 3.2.2, REQ-RESET-001)     hits       4  fails 0
+  CROSS-01 the APB completion reflects the TL-UL response (PSLVERR, PRDATA)    hits     439  fails 0
+  CROSS-02 an illegal APB request: no TL-UL request, PSLVERR in the next cycle hits     130  fails 0
+  CROSS-03 a legal APB request becomes the matching TL-UL request              hits     440  fails 0
+---- assertion failures: 0, assertions never exercised: 0
+TB PASS: apb_tlul_bridge, 440 TL-UL requests, 36 protocol assertions, ADDR_W=32 SRC_W=8 SRC_ID=0
+verificationtb_apb_tlul_bridge.sv:516: $finish called at 31546000 (1ps)
+rc=0
+
+==== param_PARA_A_USER_W_0_slang
+Top level design units:
+    m_apb_tlul_bridge
+Build succeeded: 0 errors, 0 warnings
+rc=0
+
+==== param_PARA_A_USER_W_33_slang
+Top level design units:
+    m_apb_tlul_bridge
+Build succeeded: 0 errors, 0 warnings
+rc=0
+
+==== param_PARA_A_USER_W_33_verilator
+- V e r i l a t i o n   R e p o r t: Verilator 5.055 devel rev v5.054-681-gd0b4a4a45 (mod)
+- Verilator: Built from 0.096 MB sources in 5 modules, into 0.051 MB in 3 C++ files needing 0.000 MB
+- Verilator: Walltime 0.376 s (elab=0.004, cvt=0.009, bld=0.000); cpu 0.000 s on 1 threads; allocated 18.168 MB
+rc=0
+
+==== param_PARA_ADDR_W_12_slang
+Top level design units:
+    m_apb_tlul_bridge
+Build succeeded: 0 errors, 0 warnings
+rc=0
+
+==== param_PARA_ADDR_W_12_tb
+T1: latency combinations
+T2: strobes
+T3: misaligned addresses
+T4: response errors
+T5: orphan responses
+T6: back-to-back transfers
+T7: reset during a transfer
+T8: 50 random transfers, seed 1
+---- protocol assertions: 36 checks, hits = how often the antecedent was true
+  APB-01 PENABLE only with PSEL (IHI0024D 4.1)                                 hits     709  fails 0
+  APB-02 Setup lasts one cycle, then Access (4.1)                              hits     220  fails 0
+  APB-03 Access holds until PREADY (3.1, 4.1)                                  hits     489  fails 0
+  APB-04 address, control, data stable during a transfer (3.1, 4.1)            hits     709  fails 0
+  APB-05 PSTRB all LOW on a read (3.2)                                         hits     306  fails 0
+  APB-06 request signals known when PSEL (Appendix A)                          hits     929  fails 0
+  APB-07 PREADY known in Access, PSLVERR and PRDATA known at the end (A, 3.4)  hits     709  fails 0
+  APB-08 PSLVERR only together with PREADY (3.4)                               hits      99  fails 0
+  APB-09 BRIDGE: PREADY only in the Access phase (REQ-IF-004)                  hits     219  fails 0
+  APB-10 PENABLE LOW after a completed transfer (4.1)                          hits     219  fails 0
+  APB-11 PENABLE LOW in the first cycle of PSEL (4.1)                          hits     165  fails 0
+  APB-12 BRIDGE: an Access phase ends within MAX_WAIT cycles                   hits     490  fails 0
+  APB-13 BRIDGE: PREADY is high for one cycle only (REQ-IF-004)                hits     219  fails 0
+  APB-14 BRIDGE: PREADY and PSLVERR are LOW in reset (REQ-RESET-001)           hits       4  fails 0
+  TL-01 legalAOpcode: Get, PutFullData or PutPartialData                       hits     310  fails 0
+  TL-02 legalAParam: a_param is 0                                              hits     310  fails 0
+  TL-03 sizeMatchesMask: 2^a_size equals the number of mask bits               hits     310  fails 0
+  TL-04 addrSizeAligned: a_address aligned to a_size                           hits     310  fails 0
+  TL-05 contigMask: a_mask contiguous for Get and PutFullData                  hits     310  fails 0
+  TL-06 aKnown: channel A fields are not X when a_valid                        hits     310  fails 0
+  TL-07 handshake signals are not X after reset (a/d valid/ready)              hits    1134  fails 0
+  TL-08 channel A stable until a_ready (valid and every field)                 hits     156  fails 0
+  TL-09 pendingReqPerSrc: one outstanding request                              hits     154  fails 0
+  TL-10 respMustHaveReq: a response needs an accepted request                  hits     152  fails 0
+  TL-11 respOpcode: AccessAckData for Get, AccessAck otherwise                 hits     131  fails 0
+  TL-12 d_source returns the source of the request                             hits     131  fails 0
+  TL-13 respSzEqReqSz and legalDParam: d_size equals a_size, d_param is 0      hits     153  fails 0
+  TL-14 dKnown: channel D fields are not X when d_valid                        hits     168  fails 0
+  TL-15 BRIDGE: d_ready is high from the first cycle after reset               hits    1134  fails 0
+  TL-16 BRIDGE: a request starts only after an APB Setup phase                 hits     154  fails 0
+  TL-17 BRIDGE: a_source is the constant PARA_SRC_ID                           hits     310  fails 0
+  TL-18 BRIDGE: size 4 bytes, full mask, Get or PutFullData, a_user 0          hits     310  fails 0
+  TL-19 reset: a_valid and d_ready are LOW (TileLink 3.2.2, REQ-RESET-001)     hits       4  fails 0
+  CROSS-01 the APB completion reflects the TL-UL response (PSLVERR, PRDATA)    hits     153  fails 0
+  CROSS-02 an illegal APB request: no TL-UL request, PSLVERR in the next cycle hits      66  fails 0
+  CROSS-03 a legal APB request becomes the matching TL-UL request              hits     154  fails 0
+---- assertion failures: 0, assertions never exercised: 0
+TB PASS: apb_tlul_bridge, 154 TL-UL requests, 36 protocol assertions, ADDR_W=12 SRC_W=8 SRC_ID=0
+verificationtb_apb_tlul_bridge.sv:516: $finish called at 11406000 (1ps)
+rc=0
+
+==== param_PARA_ADDR_W_12_verilator
+- V e r i l a t i o n   R e p o r t: Verilator 5.055 devel rev v5.054-681-gd0b4a4a45 (mod)
+- Verilator: Built from 0.096 MB sources in 5 modules, into 0.051 MB in 3 C++ files needing 0.000 MB
+- Verilator: Walltime 0.027 s (elab=0.003, cvt=0.009, bld=0.000); cpu 0.000 s on 1 threads; allocated 18.250 MB
+rc=0
+
+==== param_PARA_ADDR_W_40_slang
+Top level design units:
+    m_apb_tlul_bridge
+Build succeeded: 0 errors, 0 warnings
+rc=0
+
+==== param_PARA_ADDR_W_40_tb
+T1: latency combinations
+T2: strobes
+T3: misaligned addresses
+T4: response errors
+T5: orphan responses
+T6: back-to-back transfers
+T7: reset during a transfer
+T8: 50 random transfers, seed 1
+---- protocol assertions: 36 checks, hits = how often the antecedent was true
+  APB-01 PENABLE only with PSEL (IHI0024D 4.1)                                 hits     709  fails 0
+  APB-02 Setup lasts one cycle, then Access (4.1)                              hits     220  fails 0
+  APB-03 Access holds until PREADY (3.1, 4.1)                                  hits     489  fails 0
+  APB-04 address, control, data stable during a transfer (3.1, 4.1)            hits     709  fails 0
+  APB-05 PSTRB all LOW on a read (3.2)                                         hits     306  fails 0
+  APB-06 request signals known when PSEL (Appendix A)                          hits     929  fails 0
+  APB-07 PREADY known in Access, PSLVERR and PRDATA known at the end (A, 3.4)  hits     709  fails 0
+  APB-08 PSLVERR only together with PREADY (3.4)                               hits      99  fails 0
+  APB-09 BRIDGE: PREADY only in the Access phase (REQ-IF-004)                  hits     219  fails 0
+  APB-10 PENABLE LOW after a completed transfer (4.1)                          hits     219  fails 0
+  APB-11 PENABLE LOW in the first cycle of PSEL (4.1)                          hits     165  fails 0
+  APB-12 BRIDGE: an Access phase ends within MAX_WAIT cycles                   hits     490  fails 0
+  APB-13 BRIDGE: PREADY is high for one cycle only (REQ-IF-004)                hits     219  fails 0
+  APB-14 BRIDGE: PREADY and PSLVERR are LOW in reset (REQ-RESET-001)           hits       4  fails 0
+  TL-01 legalAOpcode: Get, PutFullData or PutPartialData                       hits     310  fails 0
+  TL-02 legalAParam: a_param is 0                                              hits     310  fails 0
+  TL-03 sizeMatchesMask: 2^a_size equals the number of mask bits               hits     310  fails 0
+  TL-04 addrSizeAligned: a_address aligned to a_size                           hits     310  fails 0
+  TL-05 contigMask: a_mask contiguous for Get and PutFullData                  hits     310  fails 0
+  TL-06 aKnown: channel A fields are not X when a_valid                        hits     310  fails 0
+  TL-07 handshake signals are not X after reset (a/d valid/ready)              hits    1134  fails 0
+  TL-08 channel A stable until a_ready (valid and every field)                 hits     156  fails 0
+  TL-09 pendingReqPerSrc: one outstanding request                              hits     154  fails 0
+  TL-10 respMustHaveReq: a response needs an accepted request                  hits     152  fails 0
+  TL-11 respOpcode: AccessAckData for Get, AccessAck otherwise                 hits     131  fails 0
+  TL-12 d_source returns the source of the request                             hits     131  fails 0
+  TL-13 respSzEqReqSz and legalDParam: d_size equals a_size, d_param is 0      hits     153  fails 0
+  TL-14 dKnown: channel D fields are not X when d_valid                        hits     168  fails 0
+  TL-15 BRIDGE: d_ready is high from the first cycle after reset               hits    1134  fails 0
+  TL-16 BRIDGE: a request starts only after an APB Setup phase                 hits     154  fails 0
+  TL-17 BRIDGE: a_source is the constant PARA_SRC_ID                           hits     310  fails 0
+  TL-18 BRIDGE: size 4 bytes, full mask, Get or PutFullData, a_user 0          hits     310  fails 0
+  TL-19 reset: a_valid and d_ready are LOW (TileLink 3.2.2, REQ-RESET-001)     hits       4  fails 0
+  CROSS-01 the APB completion reflects the TL-UL response (PSLVERR, PRDATA)    hits     153  fails 0
+  CROSS-02 an illegal APB request: no TL-UL request, PSLVERR in the next cycle hits      66  fails 0
+  CROSS-03 a legal APB request becomes the matching TL-UL request              hits     154  fails 0
+---- assertion failures: 0, assertions never exercised: 0
+TB PASS: apb_tlul_bridge, 154 TL-UL requests, 36 protocol assertions, ADDR_W=40 SRC_W=8 SRC_ID=0
+verificationtb_apb_tlul_bridge.sv:516: $finish called at 11406000 (1ps)
+rc=0
+
+==== param_PARA_ADDR_W_40_verilator
+- V e r i l a t i o n   R e p o r t: Verilator 5.055 devel rev v5.054-681-gd0b4a4a45 (mod)
+- Verilator: Built from 0.096 MB sources in 5 modules, into 0.051 MB in 3 C++ files needing 0.000 MB
+- Verilator: Walltime 0.027 s (elab=0.003, cvt=0.010, bld=0.000); cpu 0.000 s on 1 threads; allocated 18.160 MB
+rc=0
+
+==== param_PARA_D_SINK_W_5_slang
+Top level design units:
+    m_apb_tlul_bridge
+Build succeeded: 0 errors, 0 warnings
+rc=0
+
+==== param_PARA_D_SINK_W_5_verilator
+- V e r i l a t i o n   R e p o r t: Verilator 5.055 devel rev v5.054-681-gd0b4a4a45 (mod)
+- Verilator: Built from 0.096 MB sources in 5 modules, into 0.051 MB in 3 C++ files needing 0.000 MB
+- Verilator: Walltime 0.034 s (elab=0.005, cvt=0.013, bld=0.000); cpu 0.000 s on 1 threads; allocated 18.172 MB
+rc=0
+
+==== param_PARA_D_USER_W_33_slang
+Top level design units:
+    m_apb_tlul_bridge
+Build succeeded: 0 errors, 0 warnings
+rc=0
+
+==== param_PARA_D_USER_W_33_verilator
+- V e r i l a t i o n   R e p o r t: Verilator 5.055 devel rev v5.054-681-gd0b4a4a45 (mod)
+- Verilator: Built from 0.096 MB sources in 5 modules, into 0.051 MB in 3 C++ files needing 0.000 MB
+- Verilator: Walltime 0.026 s (elab=0.003, cvt=0.010, bld=0.000); cpu 0.000 s on 1 threads; allocated 18.168 MB
+rc=0
+
+==== param_PARA_SRC_ID_255_slang
+Top level design units:
+    m_apb_tlul_bridge
+Build succeeded: 0 errors, 0 warnings
+rc=0
+
+==== param_PARA_SRC_ID_255_tb
+T1: latency combinations
+T2: strobes
+T3: misaligned addresses
+T4: response errors
+T5: orphan responses
+T6: back-to-back transfers
+T7: reset during a transfer
+T8: 50 random transfers, seed 1
+---- protocol assertions: 36 checks, hits = how often the antecedent was true
+  APB-01 PENABLE only with PSEL (IHI0024D 4.1)                                 hits     709  fails 0
+  APB-02 Setup lasts one cycle, then Access (4.1)                              hits     220  fails 0
+  APB-03 Access holds until PREADY (3.1, 4.1)                                  hits     489  fails 0
+  APB-04 address, control, data stable during a transfer (3.1, 4.1)            hits     709  fails 0
+  APB-05 PSTRB all LOW on a read (3.2)                                         hits     306  fails 0
+  APB-06 request signals known when PSEL (Appendix A)                          hits     929  fails 0
+  APB-07 PREADY known in Access, PSLVERR and PRDATA known at the end (A, 3.4)  hits     709  fails 0
+  APB-08 PSLVERR only together with PREADY (3.4)                               hits      99  fails 0
+  APB-09 BRIDGE: PREADY only in the Access phase (REQ-IF-004)                  hits     219  fails 0
+  APB-10 PENABLE LOW after a completed transfer (4.1)                          hits     219  fails 0
+  APB-11 PENABLE LOW in the first cycle of PSEL (4.1)                          hits     165  fails 0
+  APB-12 BRIDGE: an Access phase ends within MAX_WAIT cycles                   hits     490  fails 0
+  APB-13 BRIDGE: PREADY is high for one cycle only (REQ-IF-004)                hits     219  fails 0
+  APB-14 BRIDGE: PREADY and PSLVERR are LOW in reset (REQ-RESET-001)           hits       4  fails 0
+  TL-01 legalAOpcode: Get, PutFullData or PutPartialData                       hits     310  fails 0
+  TL-02 legalAParam: a_param is 0                                              hits     310  fails 0
+  TL-03 sizeMatchesMask: 2^a_size equals the number of mask bits               hits     310  fails 0
+  TL-04 addrSizeAligned: a_address aligned to a_size                           hits     310  fails 0
+  TL-05 contigMask: a_mask contiguous for Get and PutFullData                  hits     310  fails 0
+  TL-06 aKnown: channel A fields are not X when a_valid                        hits     310  fails 0
+  TL-07 handshake signals are not X after reset (a/d valid/ready)              hits    1134  fails 0
+  TL-08 channel A stable until a_ready (valid and every field)                 hits     156  fails 0
+  TL-09 pendingReqPerSrc: one outstanding request                              hits     154  fails 0
+  TL-10 respMustHaveReq: a response needs an accepted request                  hits     152  fails 0
+  TL-11 respOpcode: AccessAckData for Get, AccessAck otherwise                 hits     131  fails 0
+  TL-12 d_source returns the source of the request                             hits     131  fails 0
+  TL-13 respSzEqReqSz and legalDParam: d_size equals a_size, d_param is 0      hits     153  fails 0
+  TL-14 dKnown: channel D fields are not X when d_valid                        hits     168  fails 0
+  TL-15 BRIDGE: d_ready is high from the first cycle after reset               hits    1134  fails 0
+  TL-16 BRIDGE: a request starts only after an APB Setup phase                 hits     154  fails 0
+  TL-17 BRIDGE: a_source is the constant PARA_SRC_ID                           hits     310  fails 0
+  TL-18 BRIDGE: size 4 bytes, full mask, Get or PutFullData, a_user 0          hits     310  fails 0
+  TL-19 reset: a_valid and d_ready are LOW (TileLink 3.2.2, REQ-RESET-001)     hits       4  fails 0
+  CROSS-01 the APB completion reflects the TL-UL response (PSLVERR, PRDATA)    hits     153  fails 0
+  CROSS-02 an illegal APB request: no TL-UL request, PSLVERR in the next cycle hits      66  fails 0
+  CROSS-03 a legal APB request becomes the matching TL-UL request              hits     154  fails 0
+---- assertion failures: 0, assertions never exercised: 0
+TB PASS: apb_tlul_bridge, 154 TL-UL requests, 36 protocol assertions, ADDR_W=32 SRC_W=8 SRC_ID=255
+verificationtb_apb_tlul_bridge.sv:516: $finish called at 11406000 (1ps)
+rc=0
+
+==== param_PARA_SRC_ID_255_verilator
+- V e r i l a t i o n   R e p o r t: Verilator 5.055 devel rev v5.054-681-gd0b4a4a45 (mod)
+- Verilator: Built from 0.096 MB sources in 5 modules, into 0.051 MB in 3 C++ files needing 0.000 MB
+- Verilator: Walltime 0.907 s (elab=0.125, cvt=0.359, bld=0.000); cpu 0.000 s on 1 threads; allocated 18.168 MB
+rc=0
+
+==== param_PARA_SRC_ID_256_slang
+Top level design units:
+    m_apb_tlul_bridge
+Build succeeded: 0 errors, 0 warnings
+rc=0
+
+==== param_PARA_SRC_ID_256_tb
+T1: latency combinations
+T2: strobes
+T3: misaligned addresses
+T4: response errors
+T5: orphan responses
+T6: back-to-back transfers
+T7: reset during a transfer
+T8: 50 random transfers, seed 1
+---- protocol assertions: 36 checks, hits = how often the antecedent was true
+  APB-01 PENABLE only with PSEL (IHI0024D 4.1)                                 hits     709  fails 0
+  APB-02 Setup lasts one cycle, then Access (4.1)                              hits     220  fails 0
+  APB-03 Access holds until PREADY (3.1, 4.1)                                  hits     489  fails 0
+  APB-04 address, control, data stable during a transfer (3.1, 4.1)            hits     709  fails 0
+  APB-05 PSTRB all LOW on a read (3.2)                                         hits     306  fails 0
+  APB-06 request signals known when PSEL (Appendix A)                          hits     929  fails 0
+  APB-07 PREADY known in Access, PSLVERR and PRDATA known at the end (A, 3.4)  hits     709  fails 0
+  APB-08 PSLVERR only together with PREADY (3.4)                               hits      99  fails 0
+  APB-09 BRIDGE: PREADY only in the Access phase (REQ-IF-004)                  hits     219  fails 0
+  APB-10 PENABLE LOW after a completed transfer (4.1)                          hits     219  fails 0
+  APB-11 PENABLE LOW in the first cycle of PSEL (4.1)                          hits     165  fails 0
+  APB-12 BRIDGE: an Access phase ends within MAX_WAIT cycles                   hits     490  fails 0
+  APB-13 BRIDGE: PREADY is high for one cycle only (REQ-IF-004)                hits     219  fails 0
+  APB-14 BRIDGE: PREADY and PSLVERR are LOW in reset (REQ-RESET-001)           hits       4  fails 0
+  TL-01 legalAOpcode: Get, PutFullData or PutPartialData                       hits     310  fails 0
+  TL-02 legalAParam: a_param is 0                                              hits     310  fails 0
+  TL-03 sizeMatchesMask: 2^a_size equals the number of mask bits               hits     310  fails 0
+  TL-04 addrSizeAligned: a_address aligned to a_size                           hits     310  fails 0
+  TL-05 contigMask: a_mask contiguous for Get and PutFullData                  hits     310  fails 0
+  TL-06 aKnown: channel A fields are not X when a_valid                        hits     310  fails 0
+  TL-07 handshake signals are not X after reset (a/d valid/ready)              hits    1134  fails 0
+  TL-08 channel A stable until a_ready (valid and every field)                 hits     156  fails 0
+  TL-09 pendingReqPerSrc: one outstanding request                              hits     154  fails 0
+  TL-10 respMustHaveReq: a response needs an accepted request                  hits     152  fails 0
+  TL-11 respOpcode: AccessAckData for Get, AccessAck otherwise                 hits     131  fails 0
+  TL-12 d_source returns the source of the request                             hits     131  fails 0
+  TL-13 respSzEqReqSz and legalDParam: d_size equals a_size, d_param is 0      hits     153  fails 0
+  TL-14 dKnown: channel D fields are not X when d_valid                        hits     168  fails 0
+  TL-15 BRIDGE: d_ready is high from the first cycle after reset               hits    1134  fails 0
+  TL-16 BRIDGE: a request starts only after an APB Setup phase                 hits     154  fails 0
+  TL-17 BRIDGE: a_source is the constant PARA_SRC_ID                           hits     310  fails 0
+  TL-18 BRIDGE: size 4 bytes, full mask, Get or PutFullData, a_user 0          hits     310  fails 0
+  TL-19 reset: a_valid and d_ready are LOW (TileLink 3.2.2, REQ-RESET-001)     hits       4  fails 0
+  CROSS-01 the APB completion reflects the TL-UL response (PSLVERR, PRDATA)    hits     153  fails 0
+  CROSS-02 an illegal APB request: no TL-UL request, PSLVERR in the next cycle hits      66  fails 0
+  CROSS-03 a legal APB request becomes the matching TL-UL request              hits     154  fails 0
+---- assertion failures: 0, assertions never exercised: 0
+TB PASS: apb_tlul_bridge, 154 TL-UL requests, 36 protocol assertions, ADDR_W=32 SRC_W=8 SRC_ID=256
+verificationtb_apb_tlul_bridge.sv:516: $finish called at 11406000 (1ps)
+rc=0
+
+==== param_PARA_SRC_ID_256_verilator
+- V e r i l a t i o n   R e p o r t: Verilator 5.055 devel rev v5.054-681-gd0b4a4a45 (mod)
+- Verilator: Built from 0.096 MB sources in 5 modules, into 0.051 MB in 3 C++ files needing 0.000 MB
+- Verilator: Walltime 0.031 s (elab=0.002, cvt=0.009, bld=0.000); cpu 0.000 s on 1 threads; allocated 18.211 MB
+rc=0
+
+==== param_PARA_SRC_W_0_slang
+Top level design units:
+    m_apb_tlul_bridge
+Build failed: 2 errors, 0 warnings
+..\..\..\..\..\HQuan\012_MyGithub\VLSIT_OPEN_IP_CORE\009_APB2TLUL_Bridge\rtl\m_tlul_if.sv:110:57: error: range of selection [-1:0] from 'logic[31:0]' is reversed [-Wrange-select-reversed]
+                        (i_tlul_d_source != PARA_SRC_ID[PARA_SRC_W-1:0]);
+                                                        ^~~~~~~~~~~~~~
+..\..\..\..\..\HQuan\012_MyGithub\VLSIT_OPEN_IP_CORE\009_APB2TLUL_Bridge\rtl\m_tlul_if.sv:128:40: error: range of selection [-1:0] from 'logic[31:0]' is reversed [-Wrange-select-reversed]
+  assign o_tlul_a_source = PARA_SRC_ID[PARA_SRC_W-1:0];
+                                       ^~~~~~~~~~~~~~
+rc=1
+
+==== param_PARA_SRC_W_9_slang
+Top level design units:
+    m_apb_tlul_bridge
+Build succeeded: 0 errors, 0 warnings
+rc=0
+
+==== param_PARA_SRC_W_9_tb
+T1: latency combinations
+T2: strobes
+T3: misaligned addresses
+T4: response errors
+T5: orphan responses
+T6: back-to-back transfers
+T7: reset during a transfer
+T8: 50 random transfers, seed 1
+---- protocol assertions: 36 checks, hits = how often the antecedent was true
+  APB-01 PENABLE only with PSEL (IHI0024D 4.1)                                 hits     709  fails 0
+  APB-02 Setup lasts one cycle, then Access (4.1)                              hits     220  fails 0
+  APB-03 Access holds until PREADY (3.1, 4.1)                                  hits     489  fails 0
+  APB-04 address, control, data stable during a transfer (3.1, 4.1)            hits     709  fails 0
+  APB-05 PSTRB all LOW on a read (3.2)                                         hits     306  fails 0
+  APB-06 request signals known when PSEL (Appendix A)                          hits     929  fails 0
+  APB-07 PREADY known in Access, PSLVERR and PRDATA known at the end (A, 3.4)  hits     709  fails 0
+  APB-08 PSLVERR only together with PREADY (3.4)                               hits      99  fails 0
+  APB-09 BRIDGE: PREADY only in the Access phase (REQ-IF-004)                  hits     219  fails 0
+  APB-10 PENABLE LOW after a completed transfer (4.1)                          hits     219  fails 0
+  APB-11 PENABLE LOW in the first cycle of PSEL (4.1)                          hits     165  fails 0
+  APB-12 BRIDGE: an Access phase ends within MAX_WAIT cycles                   hits     490  fails 0
+  APB-13 BRIDGE: PREADY is high for one cycle only (REQ-IF-004)                hits     219  fails 0
+  APB-14 BRIDGE: PREADY and PSLVERR are LOW in reset (REQ-RESET-001)           hits       4  fails 0
+  TL-01 legalAOpcode: Get, PutFullData or PutPartialData                       hits     310  fails 0
+  TL-02 legalAParam: a_param is 0                                              hits     310  fails 0
+  TL-03 sizeMatchesMask: 2^a_size equals the number of mask bits               hits     310  fails 0
+  TL-04 addrSizeAligned: a_address aligned to a_size                           hits     310  fails 0
+  TL-05 contigMask: a_mask contiguous for Get and PutFullData                  hits     310  fails 0
+  TL-06 aKnown: channel A fields are not X when a_valid                        hits     310  fails 0
+  TL-07 handshake signals are not X after reset (a/d valid/ready)              hits    1134  fails 0
+  TL-08 channel A stable until a_ready (valid and every field)                 hits     156  fails 0
+  TL-09 pendingReqPerSrc: one outstanding request                              hits     154  fails 0
+  TL-10 respMustHaveReq: a response needs an accepted request                  hits     152  fails 0
+  TL-11 respOpcode: AccessAckData for Get, AccessAck otherwise                 hits     131  fails 0
+  TL-12 d_source returns the source of the request                             hits     131  fails 0
+  TL-13 respSzEqReqSz and legalDParam: d_size equals a_size, d_param is 0      hits     153  fails 0
+  TL-14 dKnown: channel D fields are not X when d_valid                        hits     168  fails 0
+  TL-15 BRIDGE: d_ready is high from the first cycle after reset               hits    1134  fails 0
+  TL-16 BRIDGE: a request starts only after an APB Setup phase                 hits     154  fails 0
+  TL-17 BRIDGE: a_source is the constant PARA_SRC_ID                           hits     310  fails 0
+  TL-18 BRIDGE: size 4 bytes, full mask, Get or PutFullData, a_user 0          hits     310  fails 0
+  TL-19 reset: a_valid and d_ready are LOW (TileLink 3.2.2, REQ-RESET-001)     hits       4  fails 0
+  CROSS-01 the APB completion reflects the TL-UL response (PSLVERR, PRDATA)    hits     153  fails 0
+  CROSS-02 an illegal APB request: no TL-UL request, PSLVERR in the next cycle hits      66  fails 0
+  CROSS-03 a legal APB request becomes the matching TL-UL request              hits     154  fails 0
+---- assertion failures: 0, assertions never exercised: 0
+TB PASS: apb_tlul_bridge, 154 TL-UL requests, 36 protocol assertions, ADDR_W=32 SRC_W=9 SRC_ID=0
+verificationtb_apb_tlul_bridge.sv:516: $finish called at 11406000 (1ps)
+rc=0
+
+==== param_PARA_SRC_W_9_verilator
+- V e r i l a t i o n   R e p o r t: Verilator 5.055 devel rev v5.054-681-gd0b4a4a45 (mod)
+- Verilator: Built from 0.096 MB sources in 5 modules, into 0.051 MB in 3 C++ files needing 0.000 MB
+- Verilator: Walltime 0.328 s (elab=0.004, cvt=0.011, bld=0.000); cpu 0.031 s on 1 threads; allocated 18.164 MB
+rc=0
+
+==== t1_foreign_fix
+  xfer RD addr=00000100 -> hang=0 PSLVERR=0 PRDATA=d0000100 (requests so far 1)
+  xfer RD addr=00000200 -> hang=0 PSLVERR=0 PRDATA=d0000200 (requests so far 2)
+  xfer RD addr=00000300 -> hang=0 PSLVERR=0 PRDATA=d0000300 (requests so far 3)
+  xfer RD addr=00000400 -> hang=0 PSLVERR=0 PRDATA=d0000400 (requests so far 4)
+RESULT TEST=1 SRC_ID=0 SOCKET=0: PASS, 0 failure(s)
+tb_extra.sv:141: $finish called at 396000 (1ps)
+rc=0
+
+==== t1_foreign_orig
+  xfer RD addr=00000100 -> hang=0 PSLVERR=1 PRDATA=00000000 (requests so far 1)
+  xfer RD addr=00000200 -> hang=0 PSLVERR=0 PRDATA=d0000100 (requests so far 2)
+FAIL @126000 PSLVERR=0 with the data of another read
+  xfer RD addr=00000300 -> hang=0 PSLVERR=0 PRDATA=d0000200 (requests so far 3)
+FAIL @166000 PSLVERR=0 with the data of another read
+  xfer RD addr=00000400 -> hang=0 PSLVERR=0 PRDATA=d0000300 (requests so far 4)
+FAIL @216000 PSLVERR=0 with the data of another read
+RESULT TEST=1 SRC_ID=0 SOCKET=0: FAIL, 3 failure(s)
+tb_extra.sv:141: $finish called at 216000 (1ps)
+rc=0
+
+==== t2_psel_drop
+  xfer WR addr=00000200 -> hang=0 PSLVERR=0 PRDATA=00000000 (requests so far 1)
+FAIL @186000 write 0x200 reported good but never sent to TL-UL
+FAIL @566000 PREADY high while PSEL is low (REQ-IF-004)
+  INFO: Access phase without Setup is never answered (OI-002), 60 cycles
+RESULT TEST=2 SRC_ID=0 SOCKET=0: FAIL, 2 failure(s)
+tb_extra.sv:141: $finish called at 1186000 (1ps)
+rc=0
+
+==== t3_nosocket_id128
+RESULT TEST=3 SRC_ID=128 SOCKET=0: PASS, 0 failure(s)
+tb_extra.sv:141: $finish called at 436000 (1ps)
+rc=0
+
+==== t3_socket_id0
+RESULT TEST=3 SRC_ID=0 SOCKET=1: PASS, 0 failure(s)
+tb_extra.sv:141: $finish called at 436000 (1ps)
+rc=0
+
+==== t3_socket_id127
+RESULT TEST=3 SRC_ID=127 SOCKET=1: PASS, 0 failure(s)
+tb_extra.sv:141: $finish called at 436000 (1ps)
+rc=0
+
+==== t3_socket_id128
+FAIL @76000 legal access through the 2:1 socket gets PSLVERR
+FAIL @116000 legal access through the 2:1 socket gets PSLVERR
+FAIL @156000 legal access through the 2:1 socket gets PSLVERR
+FAIL @196000 legal access through the 2:1 socket gets PSLVERR
+FAIL @236000 legal access through the 2:1 socket gets PSLVERR
+FAIL @276000 legal access through the 2:1 socket gets PSLVERR
+FAIL @316000 legal access through the 2:1 socket gets PSLVERR
+FAIL @356000 legal access through the 2:1 socket gets PSLVERR
+FAIL @396000 legal access through the 2:1 socket gets PSLVERR
+FAIL @436000 legal access through the 2:1 socket gets PSLVERR
+RESULT TEST=3 SRC_ID=128 SOCKET=1: FAIL, 10 failure(s)
+tb_extra.sv:141: $finish called at 436000 (1ps)
+rc=0
+
+==== t3_socket_id255
+FAIL @76000 legal access through the 2:1 socket gets PSLVERR
+FAIL @116000 legal access through the 2:1 socket gets PSLVERR
+FAIL @156000 legal access through the 2:1 socket gets PSLVERR
+FAIL @196000 legal access through the 2:1 socket gets PSLVERR
+FAIL @236000 legal access through the 2:1 socket gets PSLVERR
+FAIL @276000 legal access through the 2:1 socket gets PSLVERR
+FAIL @316000 legal access through the 2:1 socket gets PSLVERR
+FAIL @356000 legal access through the 2:1 socket gets PSLVERR
+FAIL @396000 legal access through the 2:1 socket gets PSLVERR
+FAIL @436000 legal access through the 2:1 socket gets PSLVERR
+RESULT TEST=3 SRC_ID=255 SOCKET=1: FAIL, 10 failure(s)
+tb_extra.sv:141: $finish called at 436000 (1ps)
+rc=0
+
+==== t5_wrong_mut_op
+FAIL @10356000 wrong d_opcode accepted
+FAIL @10436000 wrong d_opcode accepted
+FAIL @10516000 wrong d_opcode accepted
+FAIL @20926000 wrong d_opcode accepted
+FAIL @21006000 wrong d_opcode accepted
+FAIL @21086000 wrong d_opcode accepted
+RESULT TEST=5 SRC_ID=0 SOCKET=0: FAIL, 6 failure(s)
+tb_extra.sv:141: $finish called at 21256000 (1ps)
+rc=0
+
+==== t5_wrong_mut_src
+FAIL @116000 wrong d_source accepted
+FAIL @196000 wrong d_source accepted
+FAIL @276000 wrong d_source accepted
+FAIL @356000 wrong d_source accepted
+FAIL @436000 wrong d_source accepted
+FAIL @516000 wrong d_source accepted
+FAIL @596000 wrong d_source accepted
+FAIL @676000 wrong d_source accepted
+FAIL @756000 wrong d_source accepted
+FAIL @836000 wrong d_source accepted
+FAIL @916000 wrong d_source accepted
+FAIL @996000 wrong d_source accepted
+RESULT TEST=5 SRC_ID=0 SOCKET=0: FAIL, 254 failure(s)
+tb_extra.sv:141: $finish called at 21256000 (1ps)
+rc=0
+
+==== t5_wrong_orig
+RESULT TEST=5 SRC_ID=0 SOCKET=0: PASS, 0 failure(s)
+tb_extra.sv:141: $finish called at 21256000 (1ps)
+rc=0

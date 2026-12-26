@@ -10,7 +10,7 @@
 //     (back-to-back transfers where only PENABLE changes);
 //   * a TL-UL device with a 64-word memory, a programmable a_ready back pressure (a_wait),
 //     a programmable response delay (resp_delay, 0 = answer in the cycle of acceptance), fault
-//     injection (d_error, wrong d_opcode, wrong d_source) and orphan responses.
+//     injection (d_error, wrong d_opcode), foreign d_source responses and orphan responses.
 // What it checks
 //   * every APB completion: number of Access cycles, PSLVERR, PRDATA (0 on error), read data;
 //   * every TL-UL request: opcode, address and data, and that an illegal APB request issues no
@@ -109,7 +109,9 @@ module tb_apb_tlul_bridge #(
   integer resp_delay = 1;    // cycles from acceptance to d_valid; 0 = same cycle
   reg dev_err = 1'b0;        // answer with d_error = 1
   reg dev_bad_op = 1'b0;     // answer with the wrong d_opcode
-  reg dev_bad_src = 1'b0;    // answer with the wrong d_source
+  reg dev_bad_src = 1'b0;    // send one response with a foreign d_source, the real one a cycle later
+  reg [PARA_SRC_W-1:0] bad_mask = 1;   // bits of the foreign d_source that differ, never 0
+  integer src_seed = 1;
   reg orph = 1'b0;           // d_valid without a request (orphan response)
   integer orph_cnt = 0;
 
@@ -119,21 +121,24 @@ module tb_apb_tlul_bridge #(
   reg pend = 1'b0;
   reg [7:0] pcnt = 8'd0;
   reg prd = 1'b0;
+  reg fsent = 1'b0;          // the foreign response of this request was sent
   reg [PARA_ADDR_W-1:0] paddr_q = 0;
 
   assign a_ready = (rdy_cnt == 8'd0);
   wire fire = a_valid & a_ready;
   wire now = fire & (resp_delay == 0);
   wire later = pend & (pcnt == 8'd0);
-  wire real_resp = now | later;
+  wire foreign = (now | later) & dev_bad_src & ~fsent;
+  wire real_resp = (now | later) & ~foreign;
   wire cur_rd = now ? (a_opcode == 3'b100) : prd;
   wire [PARA_ADDR_W-1:0] cur_addr = now ? a_address : paddr_q;
-  wire fault = dev_err | dev_bad_op | dev_bad_src;
+  wire fault = dev_err | dev_bad_op;
 
-  assign d_valid  = real_resp | orph;
-  assign d_opcode = real_resp ? ((cur_rd ^ dev_bad_op) ? 3'b001 : 3'b000) : 3'b001;
-  assign d_source = real_resp ? (dev_bad_src ? (SRC ^ 1'b1) : SRC) : (SRC ^ 1'b1);
-  assign d_error  = real_resp ? dev_err : 1'b1;
+  // The foreign response has d_error = 0 and the expected opcode, so only d_source tells it apart.
+  assign d_valid  = real_resp | foreign | orph;
+  assign d_opcode = (real_resp | foreign) ? ((cur_rd ^ dev_bad_op) ? 3'b001 : 3'b000) : 3'b001;
+  assign d_source = real_resp ? SRC : foreign ? (SRC ^ bad_mask) : (SRC ^ 1'b1);
+  assign d_error  = real_resp ? dev_err : ~foreign;
   assign d_data   = !real_resp ? 32'hBAD0BAD0 :
                     dev_err    ? 32'hDEADBEEF :
                     cur_rd     ? mem[cur_addr[7:2]] : 32'h0;
@@ -143,6 +148,7 @@ module tb_apb_tlul_bridge #(
       rdy_cnt <= 8'd0;
       pend    <= 1'b0;
       pcnt    <= 8'd0;
+      fsent   <= 1'b0;
     end else begin
       if (!a_valid)
         rdy_cnt <= a_wait;
@@ -152,15 +158,17 @@ module tb_apb_tlul_bridge #(
         if (pend) fail("second request accepted while one is outstanding");
         if (a_opcode == 3'b000 && !fault)
           mem[a_address[7:2]] <= a_data;
-        if (resp_delay != 0) begin
+        if (resp_delay != 0 || foreign) begin
           pend    <= 1'b1;
-          pcnt    <= resp_delay - 1;
+          pcnt    <= foreign ? 8'd0 : resp_delay - 1;
+          fsent   <= foreign;
           prd     <= (a_opcode == 3'b100);
           paddr_q <= a_address;
         end
       end else if (pend) begin
-        if (pcnt == 8'd0) pend <= 1'b0;
-        else              pcnt <= pcnt - 8'd1;
+        if (foreign)           fsent <= 1'b1;
+        else if (pcnt == 8'd0) begin pend <= 1'b0; fsent <= 1'b0; end
+        else                   pcnt <= pcnt - 8'd1;
       end
     end
   end
@@ -178,7 +186,7 @@ module tb_apb_tlul_bridge #(
     begin orph_cnt = n; end
   endtask
 
-  wire tb_fault = dev_bad_op | dev_bad_src;   // wrong d_opcode or d_source injected on purpose
+  wire tb_fault = dev_bad_op | foreign;   // wrong d_opcode or d_source injected on purpose
 
   apb_tlul_protocol_assertions #(
     .PARA_ADDR_W (PARA_ADDR_W),
@@ -273,8 +281,10 @@ module tb_apb_tlul_bridge #(
       fails0 = fails;
       chk_pstrb_rd = wr || (strb == 4'h0);
       legal      = (addr[1:0] == 2'b00) && (!wr || strb == 4'hF);
-      exp_err    = !legal || dev_err || dev_bad_op || dev_bad_src;
-      exp_cycles = legal ? (2 + a_wait + resp_delay) : 1;
+      exp_err    = !legal || dev_err || dev_bad_op;
+      exp_cycles = legal ? (2 + a_wait + resp_delay + dev_bad_src) : 1;
+      bad_mask   = $random(src_seed);
+      if (bad_mask == 0) bad_mask = 1;
       req0 = req_count;
       psel = 1'b1; penable = 1'b0; pwrite = wr; paddr = addr; pstrb = strb; pwdata = wdata;
       @(posedge clk); #1;
@@ -403,7 +413,7 @@ module tb_apb_tlul_bridge #(
       xfer(1'b1, addr_t, 4'hF, 32'h12345678, 1'b0);
     end
 
-    // ---- T4: error, wrong opcode and wrong source from the device, read and write
+    // ---- T4: error, wrong opcode, and a foreign-source response before the real one, read and write
     $display("T4: response errors");
     for (w = 0; w < 3; w = w + 2)
       for (r = 0; r < 3; r = r + 2)

@@ -1,0 +1,13 @@
+{
+  "schema": "vlsit-gate-audit/1",
+  "ratio": 0.1,
+  "sample": [
+    {
+      "id": "F-02",
+      "severity": "Medium",
+      "root_cause": "PPROT dropped",
+      "verdict": "",
+      "result": ""
+    }
+  ]
+}

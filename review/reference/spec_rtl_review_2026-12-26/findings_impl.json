@@ -1,0 +1,123 @@
+{
+  "review": "m_apb_tlul_bridge",
+  "report": "vlsit_impl_2026-12-26.md",
+  "findings": [
+    {
+      "id": "PB-01",
+      "severity": "High",
+      "title": "The RTL accepts a foreign-source response as the end of the transfer; a later read can return old data",
+      "evidence": "rtl/m_tlul_if.sv:102-110 and rtl/m_apb_if.sv:122-126",
+      "root_cause": "foreign source response",
+      "verdict": "fix RTL",
+      "traced": true,
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": "",
+      "resolution": ""
+    },
+    {
+      "id": "PB-02",
+      "severity": "Medium",
+      "title": "PSEL falling in ENUM_ST_BUSY is not detected and the late response completes the next transfer",
+      "evidence": "rtl/m_apb_if.sv:69, rtl/m_apb_if.sv:102-105 and rtl/m_apb_if.sv:122-126",
+      "root_cause": "partial reset",
+      "verdict": "fix RTL",
+      "traced": true,
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": "",
+      "resolution": ""
+    },
+    {
+      "id": "PB-03",
+      "severity": "Medium",
+      "title": "PARA_SRC_ID is truncated without a message; REQ-PARAM-001 is not implemented",
+      "evidence": "rtl/m_tlul_if.sv:110 and rtl/m_tlul_if.sv:128; verification/env/verificationtb_apb_tlul_bridge.sv:32",
+      "root_cause": "parameter check",
+      "verdict": "fix RTL",
+      "traced": true,
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": "",
+      "resolution": ""
+    },
+    {
+      "id": "F-01",
+      "severity": "High",
+      "title": "The delivered simulation flow does not run",
+      "evidence": "Makefile:22, Makefile:37-40; verification/env/verificationMakefile:85-96; README.md:89",
+      "root_cause": "broken make flow",
+      "verdict": "fix RTL",
+      "traced": true,
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": "",
+      "resolution": ""
+    },
+    {
+      "id": "F-02",
+      "severity": "High",
+      "title": "A large part of the verification plan does not exist",
+      "evidence": "spec section 15.2, 15.3 against verification/env/verificationtb_apb_tlul_bridge.sv:356-510",
+      "root_cause": "verification plan gap",
+      "verdict": "fix RTL",
+      "traced": true,
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": "",
+      "resolution": ""
+    },
+    {
+      "id": "F-03",
+      "severity": "Medium",
+      "title": "The fault stimulus is too narrow to detect several plausible RTL errors",
+      "evidence": "verification/env/verificationtb_apb_tlul_bridge.sv:134-136, :422-442, :53",
+      "root_cause": "weak stimulus",
+      "verdict": "fix RTL",
+      "traced": true,
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": "",
+      "resolution": ""
+    },
+    {
+      "id": "F-04",
+      "severity": "Medium",
+      "title": "The claimed results have no evidence in the repository",
+      "evidence": "verification/docs/tests__sanityREADME.md:7-13; verification/docs/verificationREADME.md:58; spec/rtl_change_review.md:68-77; .gitignore:8",
+      "root_cause": "missing evidence",
+      "verdict": "fix RTL",
+      "traced": true,
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": "",
+      "resolution": ""
+    },
+    {
+      "id": "F-05",
+      "severity": "Low",
+      "title": "Five unused inputs give lint warnings and have no recorded handling",
+      "evidence": "rtl/m_apb_tlul_bridge.sv:47, :70, :71, :73, :75; rtl/m_tlul_if.sv:184-192",
+      "root_cause": "unused inputs",
+      "verdict": "fix RTL",
+      "traced": true,
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": "",
+      "resolution": ""
+    },
+    {
+      "id": "F-06",
+      "severity": "Low",
+      "title": "Read requests carry PWDATA on a_data",
+      "evidence": "rtl/m_tlul_if.sv:166-170; spec section 6.2 o_tlul_a_data",
+      "root_cause": "a_data on read",
+      "verdict": "not a defect",
+      "traced": true,
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": "",
+      "resolution": ""
+    }
+  ]
+}

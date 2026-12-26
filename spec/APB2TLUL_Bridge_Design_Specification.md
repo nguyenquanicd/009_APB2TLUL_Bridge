@@ -139,9 +139,9 @@ The design goals are low latency and clean timing: the TL-UL request is launched
 | REQ-IF-007 | The APB-facing logic and the TL-UL-facing logic shall be in two separate modules that are connected only through the internal interface of section 5.1. | Product requirement | All | Design review and hierarchy check: TEST-017 |
 | REQ-ERR-001 | When a write has PSTRB other than 4'b1111, the bridge shall issue no TL-UL request and shall complete the transfer with PREADY = 1 and PSLVERR = 1 in the first Access cycle. | DEC-001; REF-001 3.4 | All | Simulation: TEST-004 |
 | REQ-ERR-002 | When PADDR[1:0] is not 2'b00 (read or write), the bridge shall issue no TL-UL request and shall complete the transfer with PREADY = 1 and PSLVERR = 1 in the first Access cycle. | REF-001 chapter 2 (unaligned address UNPREDICTABLE); DEC-001 | All | Simulation: TEST-005 |
-| REQ-ERR-003 | When the TL-UL response has d_error = 1, the bridge shall complete the APB transfer with PSLVERR = 1. | REF-002 explicit error cases | All | Simulation: TEST-007 |
-| REQ-ERR-004 | When the TL-UL response has a d_opcode other than AccessAckData (3'b001) for a read, or other than AccessAck (3'b000) for a write, the bridge shall complete the APB transfer with PSLVERR = 1. | REF-005 respOpcode; DEC-008 | All | Simulation: TEST-008 |
-| REQ-ERR-005 | When the TL-UL response has d_source different from PARA_SRC_ID, the bridge shall complete the APB transfer with PSLVERR = 1. | REF-005 respMustHaveReq; DEC-008 | All | Simulation: TEST-008 |
+| REQ-ERR-003 | When the TL-UL response with d_source equal to PARA_SRC_ID has d_error = 1, the bridge shall complete the APB transfer with PSLVERR = 1. | REF-002 explicit error cases | All | Simulation: TEST-007 |
+| REQ-ERR-004 | When the TL-UL response with d_source equal to PARA_SRC_ID has a d_opcode other than AccessAckData (3'b001) for a read, or other than AccessAck (3'b000) for a write, the bridge shall complete the APB transfer with PSLVERR = 1. | REF-005 respOpcode; DEC-008 | All | Simulation: TEST-008 |
+| REQ-ERR-005 | When a TL-UL response has d_source different from PARA_SRC_ID, the bridge shall discard it without any effect on the APB side, whatever its d_error and d_opcode are, and shall keep waiting for the response of the outstanding request. | REF-002 explicit error cases (orphaned responses discarded on the host side); REF-005 respMustHaveReq; DEC-008 | All | Simulation: TEST-008 |
 | REQ-CLK-001 | The bridge shall operate in one clock domain, i_clk_core, for both interfaces and shall contain no clock-domain crossing. | Section 7 | All | CDC analysis: TEST-016 |
 | REQ-RESET-001 | The bridge shall use the active-low reset i_rst_n_core with asynchronous assertion and shall drive o_tlul_a_valid, o_tlul_d_ready, o_apb_pready, o_apb_prdata, o_apb_pslverr, o_tlul_a_opcode, o_tlul_a_address and o_tlul_a_data to 0 while the reset is asserted. | REF-003 RST-01; DEC-010, DEC-013 | All | Reset test: TEST-001 |
 | REQ-RESET-002 | The bridge shall abandon any transfer in progress when the reset is asserted and shall send no APB completion for it after reset release. | Section 7.3 | All | Simulation: TEST-012 |
@@ -186,8 +186,8 @@ Internal interface between the two modules (all wires, no register crosses the b
 | w_req_wr | m_apb_if to m_tlul_if | 1 | 1 = write (PutFullData), 0 = read (Get) |
 | w_req_addr | m_apb_if to m_tlul_if | PARA_ADDR_W-2 | PADDR[PARA_ADDR_W-1:2] |
 | w_req_wdata | m_apb_if to m_tlul_if | 32 | PWDATA |
-| w_resp_valid | m_tlul_if to m_apb_if | 1 | A valid response for the outstanding request is accepted this cycle |
-| w_resp_err | m_tlul_if to m_apb_if | 1 | The response has an error (d_error, wrong opcode or wrong source) |
+| w_resp_valid | m_tlul_if to m_apb_if | 1 | A response with d_source = PARA_SRC_ID for the outstanding request is accepted this cycle |
+| w_resp_err | m_tlul_if to m_apb_if | 1 | The response has an error (d_error or wrong opcode) |
 | w_resp_rdata | m_tlul_if to m_apb_if | 32 | Read data, already forced to 0 for writes and for errors |
 
 ### 5.2 Block diagram
@@ -283,7 +283,8 @@ Signal types: a level is held until it is acknowledged or changed; the only puls
 | Read or write, PADDR[1:0] not 2'b00 | None | Not supported | PREADY = 1 with PSLVERR = 1 in the first Access cycle; no TL-UL request | REQ-ERR-002 |
 | Next Setup phase right after PREADY, i_apb_psel held at 1 | Transfer accepted exactly like the first one | None | Same results; Setup-to-Setup interval as in 10.4 | REQ-FUNC-008, REQ-PERF-004 |
 | TL-UL response with d_error = 1 | None | Error response | PSLVERR = 1, PRDATA = 0 | REQ-ERR-003 |
-| TL-UL response with a wrong d_opcode or d_source | None | Protocol error of the device | PSLVERR = 1, PRDATA = 0 | REQ-ERR-004, REQ-ERR-005 |
+| TL-UL response with a wrong d_opcode | None | Protocol error of the device | PSLVERR = 1, PRDATA = 0 | REQ-ERR-004 |
+| TL-UL response with a wrong d_source | None | Response of another request | Discarded, no APB effect; the bridge keeps waiting for its own response | REQ-ERR-005 |
 | TL-UL response with no accepted request | None | Orphan response | Discarded, no APB effect | REQ-FUNC-007 |
 
 ![APB write to TL-UL PutFullData](figures/apb_write_ok.svg)
@@ -398,7 +399,7 @@ There are two small FSMs, one in each module. Names follow REF-003 ENM-04 and EN
 | ENUM_ST_REQ | Request launched | o_tlul_a_valid = 1; channel A stable | i_tlul_a_ready = 1 with a valid response in the same cycle: ENUM_ST_IDLE; i_tlul_a_ready = 1 without response: ENUM_ST_WAIT | reg_a_valid cleared when the request is accepted |
 | ENUM_ST_WAIT | Request accepted | Waits for the response | Valid response: ENUM_ST_IDLE | w_resp_valid = 1 in the exit cycle |
 
-A response counts only in ENUM_ST_WAIT, or in ENUM_ST_REQ together with i_tlul_a_ready = 1. A d_valid in any other state is an orphan and is discarded (REQ-FUNC-007).
+A response counts only when its d_source equals PARA_SRC_ID, and only in ENUM_ST_WAIT, or in ENUM_ST_REQ together with i_tlul_a_ready = 1. A d_valid in any other state is an orphan and is discarded (REQ-FUNC-007). A d_valid with another d_source is discarded in every state (REQ-ERR-005): in the acceptance cycle the FSM still goes to ENUM_ST_WAIT, and in ENUM_ST_WAIT it stays there.
 
 ### 10.2 Operations
 
@@ -410,8 +411,8 @@ Combinational equations (all inputs go to flip-flop D pins or to the next-state 
 | w_legal | i_apb_paddr[1:0] = 2'b00 and (i_apb_pwrite = 0 or i_apb_pstrb = 4'b1111) |
 | w_req_launch | w_setup and w_legal |
 | w_local_err | w_setup and not w_legal |
-| w_resp_valid (named w_resp_hit inside m_tlul_if) | i_tlul_d_valid and reg_d_ready and ((TL-UL state = ENUM_ST_REQ and i_tlul_a_ready) or TL-UL state = ENUM_ST_WAIT) |
-| w_resp_err | i_tlul_d_error or (i_tlul_d_opcode differs from (reg_a_rd ? 3'b001 : 3'b000)) or (i_tlul_d_source differs from PARA_SRC_ID) |
+| w_resp_valid (named w_resp_hit inside m_tlul_if) | i_tlul_d_valid and reg_d_ready and (i_tlul_d_source = PARA_SRC_ID) and ((TL-UL state = ENUM_ST_REQ and i_tlul_a_ready) or TL-UL state = ENUM_ST_WAIT) |
+| w_resp_err | i_tlul_d_error or (i_tlul_d_opcode differs from (reg_a_rd ? 3'b001 : 3'b000)) |
 | w_resp_rdata | (reg_a_rd and not w_resp_err) ? i_tlul_d_data : 32'h0 |
 
 | Operation ID | Inputs / preconditions | Processing semantics | Result / completion | Latency / ordering |
@@ -419,7 +420,8 @@ Combinational equations (all inputs go to flip-flop D pins or to the next-state 
 | OP-001 | APB write, PSTRB = 4'b1111, PADDR[1:0] = 2'b00 | PutFullData, size 2, mask 4'b1111, address = PADDR, data = PWDATA | AccessAck to PREADY, PRDATA = 0, PSLVERR = 0 | 3 Access cycles with a prompt device |
 | OP-002 | APB read, PADDR[1:0] = 2'b00 | Get, size 2, mask 4'b1111, address = PADDR | AccessAckData: PRDATA = d_data, PSLVERR = 0 | 3 Access cycles with a prompt device |
 | OP-003 | APB write with PSTRB other than 4'b1111, or any access with PADDR[1:0] not 2'b00 | No TL-UL request | PREADY = 1 with PSLVERR = 1, PRDATA = 0 | 1 Access cycle |
-| OP-004 | TL-UL response with d_error = 1, a wrong d_opcode or a wrong d_source | Response consumed | PREADY = 1 with PSLVERR = 1, PRDATA = 0 | As OP-001 or OP-002 |
+| OP-004 | TL-UL response with d_source = PARA_SRC_ID and d_error = 1 or a wrong d_opcode | Response consumed | PREADY = 1 with PSLVERR = 1, PRDATA = 0 | As OP-001 or OP-002 |
+| OP-005 | TL-UL response with d_source different from PARA_SRC_ID | Response taken on channel D and discarded | No APB effect | The transfer completes with its own response |
 
 ### 10.3 Cycle-level behavior
 
@@ -483,10 +485,10 @@ There is no arbitration and no buffer: one request is outstanding. The earliest 
 | ERR-002 | PADDR[1:0] not 2'b00 | Same as ERR-001 | None | Same | Same |
 | ERR-003 | i_tlul_d_error = 1 on the accepted response | PSLVERR = 1, PRDATA = 0, with PREADY | None | Same | Same |
 | ERR-004 | d_opcode not equal to the expected opcode | Same as ERR-003 | None | Same | Same |
-| ERR-005 | d_source not equal to PARA_SRC_ID | Same as ERR-003 | None | Same | Same |
-| ERR-006 | No response ever arrives | The APB Requester waits (no PREADY) | None | Handled by the SoC watchdog (DEC-003); reset of the bridge, the Requester and the device recovers | Reset abandons the transfer |
+| ERR-005 | d_source not equal to PARA_SRC_ID | None: the response is discarded and the APB transfer goes on waiting | None | The own response of the request completes the transfer. If the device corrupted the d_source of that response, ERR-006 applies | Same |
+| ERR-006 | No response with d_source = PARA_SRC_ID ever arrives | The APB Requester waits (no PREADY) | None | Handled by the SoC watchdog (DEC-003); reset of the bridge, the Requester and the device recovers | Reset abandons the transfer |
 
-All detected errors give the same result, PSLVERR = 1 with PRDATA = 0, so no priority between them is needed. A write that gets PSLVERR from the device may or may not have updated the device (REF-001 3.4). The bridge keeps no sticky error flag in the RTL: errors are visible only on PSLVERR. For simulation, the verification source set holds a sticky counter of the error kinds (DEC-009), so the RTL carries no dead logic.
+All errors reported to the APB side (ERR-001 to ERR-004) give the same result, PSLVERR = 1 with PRDATA = 0, so no priority between them is needed. A write that gets PSLVERR from the device may or may not have updated the device (REF-001 3.4). The bridge keeps no sticky error flag in the RTL: errors are visible only on PSLVERR. For simulation, the verification source set holds a sticky counter of the error kinds (DEC-009), so the RTL carries no dead logic.
 
 ![TL-UL error response mapped to PSLVERR](figures/apb_write_resp_err.svg)
 
@@ -541,7 +543,7 @@ State is owned by `m_apb_if` and `m_tlul_if`. `m_apb_if` has no TL-UL port and `
 
 ### 15.1 Scope and strategy
 
-Block-level simulation with directed tests and constrained-random traffic (decision of 2026-10-18). The environment has an APB Requester model that drives legal and illegal requests and varies the idle time between transfers, and a TL-UL device model that delays a_ready and d_valid, answers in the acceptance cycle, injects d_error, wrong opcode and wrong source, and sends orphan responses. The APB protocol checker and the TL-UL protocol checker of REF-005 are bound at the ports. A scoreboard compares each TL-UL request and each APB completion with the APB transfer that caused it. Each run records its seed. Formal proof is not part of this plan (decision of 2026-10-18). The acceptance criterion is that every requirement in section 3 is covered by at least one passing test and that all coverage bins of 15.3 are hit.
+Block-level simulation with directed tests and constrained-random traffic (decision of 2026-10-18). The environment has an APB Requester model that drives legal and illegal requests and varies the idle time between transfers, and a TL-UL device model that delays a_ready and d_valid, answers in the acceptance cycle, injects d_error and wrong opcode, sends responses with a foreign source before the real response, and sends orphan responses. The APB protocol checker and the TL-UL protocol checker of REF-005 are bound at the ports. A scoreboard compares each TL-UL request and each APB completion with the APB transfer that caused it. Each run records its seed. Formal proof is not part of this plan (decision of 2026-10-18). The acceptance criterion is that every requirement in section 3 is covered by at least one passing test and that all coverage bins of 15.3 are hit.
 
 ### 15.2 Requirement-based test plan
 
@@ -554,7 +556,7 @@ Block-level simulation with directed tests and constrained-random traffic (decis
 | TEST-005 | REQ-ERR-002, REQ-PERF-003 | Reads and writes with PADDR[1:0] = 2'b01, 2'b10, 2'b11 | Same as TEST-004 | Directed | CFG-BASE |
 | TEST-006 | REQ-FUNC-001, REQ-FUNC-003, REQ-FUNC-006, REQ-PERF-001 | Read with random data, PSTRB = 4'b0000 and also non-zero (ignored) | Get; PRDATA equals d_data; 3 Access cycles | Directed and random | CFG-BASE |
 | TEST-007 | REQ-ERR-003, REQ-FUNC-006 | Response with d_error = 1 on a read and on a write | PSLVERR = 1; PRDATA = 0 | Directed | CFG-BASE |
-| TEST-008 | REQ-ERR-004, REQ-ERR-005 | Wrong d_opcode, and wrong d_source (CFG-NARROW uses PARA_SRC_ID = 1) | PSLVERR = 1; PRDATA = 0 | Directed | CFG-BASE, CFG-NARROW |
+| TEST-008 | REQ-ERR-004, REQ-ERR-005 | Wrong d_opcode; and a response with a foreign d_source, in the acceptance cycle and while waiting, before the real response (CFG-NARROW uses PARA_SRC_ID = 1) | Wrong d_opcode: PSLVERR = 1, PRDATA = 0. Foreign d_source: no completion; the transfer then completes with the data of its own response and PSLVERR = 0 | Directed | CFG-BASE, CFG-NARROW |
 | TEST-009 | REQ-FUNC-005 | Random delays on a_ready (0 to 8 cycles) | Channel A stable while valid and not ready; request accepted once | Constrained random | CFG-BASE |
 | TEST-010 | REQ-FUNC-007 | d_valid pulses while idle, before acceptance, and after the response | Orphans discarded; no APB effect; next transfer correct | Directed and random | CFG-BASE |
 | TEST-011 | REQ-PERF-002 | Response in the acceptance cycle | 2 Access cycles | Directed | CFG-BASE |
@@ -582,7 +584,7 @@ Block-level simulation with directed tests and constrained-random traffic (decis
 | SVA-009 | An orphan response never changes o_apb_pready, o_apb_prdata or o_apb_pslverr | REQ-FUNC-007 | Verification source set | Never fails |
 | SVA-010 | A cycle with i_apb_psel = 1 and i_apb_penable = 0 while the APB FSM is idle is followed in the next cycle by o_tlul_a_valid = 1 (legal request) or by o_apb_pready = 1 (illegal request), also when the cycle directly follows a PREADY cycle | REQ-FUNC-008 | Verification source set | Never fails |
 | COV-001 | All 16 PSTRB values on writes, reads with PSTRB = 0 and non-zero | REQ-FUNC-002, REQ-ERR-001 | Verification source set | All bins hit |
-| COV-002 | Error kinds: d_error, wrong opcode, wrong source, illegal strobe, misaligned address, on read and write | REQ-ERR-001 to REQ-ERR-005 | Verification source set | All bins hit |
+| COV-002 | Error kinds: d_error, wrong opcode, foreign source discarded, illegal strobe, misaligned address, on read and write | REQ-ERR-001 to REQ-ERR-005 | Verification source set | All bins hit |
 | COV-003 | a_ready wait cycles (0 to 8) and d_valid delay (0 to 6, and same-cycle) | REQ-PERF-001, REQ-PERF-002 | Verification source set | All bins hit |
 | COV-004 | Orphan response before acceptance, while idle, and after the response | REQ-FUNC-007 | Verification source set | All bins hit |
 | COV-005 | Back-to-back pairs with i_apb_psel held high: write to write, write to read, read to write, read to read, and each of them to and from an illegal request; also the same pairs with 1 and with 2 or more idle cycles between | REQ-FUNC-008, REQ-PERF-004 | Verification source set | All bins hit |
@@ -708,12 +710,12 @@ The SDC delivered with the IP is the executable form of the tables below. The So
 | ASM-006 | Assumption | The real-world applications of section 1.4 are proposed by the author from the common industrial use of this kind of block and confirmed by the user | Section 1.4 only; no requirement depends on them | Confirmed by the user, 2026-11-02 |
 | DEC-001 | Decision | Only full-strobe writes (PSTRB = 4'b1111) and word-aligned addresses are accepted; every other write PSTRB (including 4'b0000) and every misaligned address returns PSLVERR with no TL-UL request | Partial writes are not available through this bridge. TL-UL PutPartialData is never issued | Confirmed by the designer, 2026-10-18 |
 | DEC-002 | Decision | Single outstanding request; early launch: the request is captured at the Setup edge so that channel A is valid in the first Access cycle | 3 Access cycles with a prompt device; a_valid comes from a flop | Confirmed by the designer, 2026-10-18 |
-| DEC-003 | Decision | No timeout and no drain mechanism; the SoC watchdog handles a device that never answers | The APB Requester waits indefinitely (ERR-006) | Confirmed by the designer, 2026-10-18 |
+| DEC-003 | Decision | No timeout and no drain mechanism; the SoC watchdog handles a device that never answers, or that never answers with the d_source of the request | The APB Requester waits indefinitely (ERR-006) | Confirmed by the designer, 2026-10-18 |
 | DEC-004 | Decision | a_user is driven to zero (no parameter); no TL-UL bus integrity is generated or checked | See OI-001 | Confirmed by the designer, 2026-10-18 |
 | DEC-005 | Decision | "Every output comes from a flip-flop" is applied to all outputs that can change. Outputs that never change after reset (a_param, a_size, a_mask, a_source, a_user, a_opcode[1:0], a_address[1:0]) are constant tie-offs, not flip-flops | They have no logic and no glitch; adding flops with a constant D input would be removed by synthesis | Confirmed by the designer, 2026-10-18 (tie-off, no flip-flop needed) |
 | DEC-006 | Decision | The ports d_param, d_size, d_sink and d_user are present but unused; d_size and d_param are not checked. The width-only parameters PARA_D_SINK_W and PARA_D_USER_W default to 1 (lowest) | The full OpenTitan port set eases integration; unused inputs need a lint waiver | Port presence confirmed by the designer, 2026-10-18; the two width parameters were added by the author, confirm |
 | DEC-007 | Decision | PPROT is accepted and ignored | No privilege or instruction-fetch information reaches TL-UL (a_user is zero) | Announced, not contested |
-| DEC-008 | Decision | The response is checked for d_error, d_opcode and d_source; any failure gives PSLVERR = 1 and PRDATA = 0 | Answers 3B and 1A of 2026-10-18 | Confirmed by the designer, 2026-10-18 |
+| DEC-008 | Decision | A response with d_source different from PARA_SRC_ID is discarded and the bridge keeps waiting. A response with the right d_source is checked for d_error and d_opcode; any failure gives PSLVERR = 1 and PRDATA = 0 | Replaces the answer 3B of 2026-10-18 for d_source, which ended the transfer with PSLVERR = 1 and let the late real response complete the next transfer with old data (BUG-001). Cost: a device or fabric that corrupts d_source makes the Requester wait (ERR-006) | Confirmed by the designer, 2026-10-18; d_source part changed by the designer, 2026-12-26 |
 | DEC-009 | Decision | Error kinds are not stored in the RTL; the sticky error observation is a verification-only counter in the verification source set. PRDATA is 0 on every error and write completion and holds its last value otherwise | Answer 1A asked for a simulation-only sticky flag; placing it in the RTL would leave dead logic | Confirmed by the designer, 2026-10-18 (no sticky flag in the RTL) |
 | DEC-010 | Decision | reg_d_ready is a flop reset to 0 with D = 1: o_tlul_d_ready is 0 in reset and 1 from the first edge after release | Satisfies answers 1A (0 after reset) and 2A (constant 1); a request cannot be outstanding in the first cycle | Confirmed by the designer, 2026-10-18 |
 | DEC-011 | Decision | The data width is fixed at 32 bits; no data-width parameter | APB4 and TL-UL profile of this project | Confirmed by the designer (answer 4A) |

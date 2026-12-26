@@ -1,0 +1,12 @@
+BUG-001 results on the repository files, 2026-12-26. Old RTL = commit 654f01e.
+R01 directed test, old RTL: RESULT TEST=1 SRC_ID=0 SOCKET=0: FAIL, 3 failure(s)
+R02 directed test, fixed RTL: RESULT TEST=1 SRC_ID=0 SOCKET=0: PASS, 0 failure(s)
+R03 default seed 1, old RTL: TB FAIL: 64 testbench check(s), 27 assertion failure(s), 0 assertion(s) never exercised
+R04 default seed 1, fixed RTL: TB PASS: apb_tlul_bridge, 440 TL-UL requests, 36 protocol assertions, ADDR_W=32 SRC_W=8 SRC_ID=0
+R05 narrow seed 1, old RTL: TB FAIL: 64 testbench check(s), 27 assertion failure(s), 0 assertion(s) never exercised
+R06 narrow seed 1, fixed RTL: TB PASS: apb_tlul_bridge, 440 TL-UL requests, 36 protocol assertions, ADDR_W=16 SRC_W=1 SRC_ID=1
+R07 default seed 7, fixed RTL: TB PASS: apb_tlul_bridge, 1708 TL-UL requests, 36 protocol assertions, ADDR_W=32 SRC_W=8 SRC_ID=0
+R08 narrow seed 7, fixed RTL: TB PASS: apb_tlul_bridge, 1708 TL-UL requests, 36 protocol assertions, ADDR_W=16 SRC_W=1 SRC_ID=1
+-- mutant, one bit of d_source compared: TB FAIL: 22 testbench check(s), 17 assertion failure(s), 0 assertion(s) never exercised
+-- 2:1 socket, PARA_SRC_ID 128, fixed RTL (BUG-002): RESULT TEST=3 SRC_ID=128 SOCKET=1: FAIL, 10 failure(s)
+Formal: [bmc] DONE (PASS, rc=0) [cover] DONE (PASS, rc=0) [prove] DONE (PASS, rc=0) 

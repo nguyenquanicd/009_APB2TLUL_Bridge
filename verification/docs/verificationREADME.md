@@ -49,7 +49,7 @@ Sources / Nguồn: APB = Arm IHI 0024 Issue D (`../../../VLSIT_CODEX_CLAUDE_SKIL
 | TL-17 | `a_source` is the constant `PARA_SRC_ID` | BRIDGE REQ-IF-005 |
 | TL-18 | 4-byte size, full mask, Get or PutFullData, `a_user` is 0 | BRIDGE REQ-FUNC-002/003, DEC-004 |
 | TL-19 | In reset `a_valid` and `d_ready` are LOW | TileLink 3.2.2, REQ-RESET-001 |
-| CROSS-01 | The APB completion reflects the TL-UL response: `PSLVERR` = (`d_error` or wrong opcode or wrong source), `PRDATA` = read data or 0 on an error | BRIDGE REQ-ERR-003..005, REQ-FUNC-006 |
+| CROSS-01 | The APB completion reflects the TL-UL response: `PSLVERR` = (`d_error` or wrong opcode), `PRDATA` = read data or 0 on an error; a response with a foreign `d_source` is discarded | BRIDGE REQ-ERR-003..005, REQ-FUNC-006 |
 | CROSS-02 | An illegal APB request (strobe not 4'b1111 on a write, or misaligned address) gives no TL-UL request and `PREADY` with `PSLVERR` in the next cycle | BRIDGE REQ-ERR-001/002, REQ-PERF-003 |
 | CROSS-03 | A legal APB request becomes the matching TL-UL request (opcode, address, write data) in the next cycle | BRIDGE REQ-FUNC-001..003 |
 

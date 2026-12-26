@@ -1,0 +1,32 @@
+requirement,rql_module,rtl_location,test_or_property,status,comment
+REQ-FUNC-001,m_apb_if;m_tlul_if,rtl/m_apb_if.sv:69;rtl/m_tlul_if.sv:98,T1;CROSS-03;TL-16,match,
+REQ-FUNC-002,m_apb_if;m_tlul_if,rtl/m_tlul_if.sv:119-128,T1;CROSS-03;TL-18,match,
+REQ-FUNC-003,m_apb_if;m_tlul_if,rtl/m_tlul_if.sv:119;rtl/m_apb_if.sv:73,T2;CROSS-03,match,
+REQ-FUNC-004,m_apb_if;m_tlul_if,rtl/m_tlul_if.sv:98,TL-09,match,
+REQ-FUNC-005,m_tlul_if,rtl/m_tlul_if.sv:161-171,T1;TL-08,match,a_ready delay 0 to 3 only (F-02)
+REQ-FUNC-006,m_apb_if;m_tlul_if,rtl/m_tlul_if.sv:115;rtl/m_apb_if.sv:114-127,CROSS-01,match,
+REQ-FUNC-007,m_tlul_if,rtl/m_tlul_if.sv:102-104,T5,match,foreign response in WAIT is not an orphan by section 10.1 (PB-01)
+REQ-FUNC-008,m_apb_if,rtl/m_apb_if.sv:69,T6,match,
+REQ-IF-001,m_apb_tlul_bridge,rtl/m_apb_tlul_bridge.sv:42-52,static cross-check,match,
+REQ-IF-002,m_apb_tlul_bridge,rtl/m_apb_tlul_bridge.sv:54-76,static cross-check,match,
+REQ-IF-003,m_apb_if;m_tlul_if,rtl/m_apb_if.sv:86-88;rtl/m_tlul_if.sv:118-129,none (TEST-017 missing),not verified,correct by reading; F-02
+REQ-IF-004,m_apb_if,rtl/m_apb_if.sv:114-127,APB-08;APB-09;APB-13,match,"proved for a legal requester (additional test 6); fails when PSEL falls in BUSY (PB-02, confirmed)"
+REQ-IF-005,m_tlul_if,rtl/m_tlul_if.sv:125-129,TL-02;TL-17;TL-18,match,
+REQ-IF-006,m_tlul_if,rtl/m_tlul_if.sv:184-192,TL-15;TL-19,match,
+REQ-IF-007,m_apb_tlul_bridge,rtl/m_apb_tlul_bridge.sv:92-147,none (TEST-017 missing),not verified,correct by reading; F-02
+REQ-ERR-001,m_apb_if,rtl/m_apb_if.sv:73-77,T2;CROSS-02,match,
+REQ-ERR-002,m_apb_if,rtl/m_apb_if.sv:73-77,T3;CROSS-02,match,
+REQ-ERR-003,m_tlul_if,rtl/m_tlul_if.sv:109,T4;CROSS-01,match,
+REQ-ERR-004,m_tlul_if,rtl/m_tlul_if.sv:108-109,T4;CROSS-01,match,delivered tests use two opcode values only (F-03); additional test 5 passes for all 7 wrong values
+REQ-ERR-005,m_tlul_if,rtl/m_tlul_if.sv:110,T4;CROSS-01,match,"the requirement itself is unsafe (PB-01, confirmed); delivered tests flip one bit only (F-03); additional test 5 passes for all 255 wrong values"
+REQ-CLK-001,m_apb_tlul_bridge,rtl/m_apb_tlul_bridge.sv:39,none (no CDC run),not verified,one clock by reading; F-02
+REQ-RESET-001,m_apb_if;m_tlul_if,rtl/m_apb_if.sv:131-150;rtl/m_tlul_if.sv:175-206,T0;T7;TL-19,match,
+REQ-RESET-002,m_apb_if;m_tlul_if,rtl/m_apb_if.sv:131-136;rtl/m_tlul_if.sv:175-180,T7,match,one state only (F-02)
+REQ-PARAM-001,m_tlul_if,rtl/m_tlul_if.sv:110,additional test 4,not implemented,8 of 9 illegal values accepted silently (PB-03)
+REQ-PERF-001,m_apb_if;m_tlul_if,rtl/m_apb_if.sv:93-109,T1,match,
+REQ-PERF-002,m_apb_if;m_tlul_if,rtl/m_tlul_if.sv:142-149,T1,match,
+REQ-PERF-003,m_apb_if,rtl/m_apb_if.sv:99-100,T2;T3;CROSS-02,match,
+REQ-PERF-004,m_apb_if,rtl/m_apb_if.sv:106,T6,match,
+REQ-RTL-001,all,rtl/m_apb_if.sv:1;rtl/m_tlul_if.sv:1;rtl/m_apb_tlul_bridge.sv:1,"rule check, slang, Verilator (this review)",match,warnings in F-05
+REQ-VER-001,verification source set,rtl/m_apb_tlul_bridge.sv:12,36 procedural checks,mismatch,tlul_assert of REF-005 is not bound (F-02)
+REQ-DFT-001,all,rtl/m_apb_if.sv:131-150;rtl/m_tlul_if.sv:175-206,none (TEST-018 missing),not verified,"no latch, loop or clock gate by reading; F-02"
