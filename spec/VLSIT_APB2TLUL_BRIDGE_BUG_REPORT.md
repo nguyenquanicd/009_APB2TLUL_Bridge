@@ -16,17 +16,17 @@ Last update: 2026-12-26 by step `bug_fix`.
 | High | 4 |
 | Medium | 8 |
 | Low | 3 |
-| Pending confirmation | 13 |
-| Engineer confirmed | 2 |
-| Closed | 2 |
-| Open | 13 |
+| Pending confirmation | 12 |
+| Engineer confirmed | 3 |
+| Closed | 3 |
+| Open | 12 |
 
 ## 2. Step reports
 
 | Step | Report | Last run | Bugs | Open | Pending | Closed |
 |---|---|---|---|---|---|---|
 | spec_review | [vlsit_apb2tlul_bridge_spec_review.md](../bug_report/vlsit_apb2tlul_bridge_spec_review.md) | 2026-12-26 | 10 | 8 | 8 | 2 |
-| impl_review | [vlsit_apb2tlul_bridge_impl_review.md](../bug_report/vlsit_apb2tlul_bridge_impl_review.md) | 2026-12-26 | 5 | 5 | 5 | 0 |
+| impl_review | [vlsit_apb2tlul_bridge_impl_review.md](../bug_report/vlsit_apb2tlul_bridge_impl_review.md) | 2026-12-26 | 5 | 4 | 4 | 1 |
 
 ## 3. All bugs
 
@@ -42,7 +42,7 @@ Last update: 2026-12-26 by step `bug_fix`.
 | [BUG-008](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-008-the-timing-contract-has-no-number-and-names-an-sdc-file-that-does-not-exist) | The timing contract has no number and names an SDC file that does not exist | Medium | Specification defect | spec_review | 2026-12-26 | Pending | - | - | Open | - |
 | [BUG-009](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-009-two-differences-from-ref-002-are-not-listed-as-deviations) | Two differences from REF-002 are not listed as deviations | Low | Specification defect | spec_review | 2026-12-26 | Pending | - | - | Open | - |
 | [BUG-010](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-010-configuration-table-references-and-decision-states-are-out-of-date) | Configuration table, references and decision states are out of date | Low | Specification defect | spec_review | 2026-12-26 | Pending | - | - | Open | - |
-| [BUG-011](../bug_report/vlsit_apb2tlul_bridge_impl_review.md#bug-011-the-delivered-simulation-flow-does-not-run) | The delivered simulation flow does not run | High | Tool or flow issue | impl_review | 2026-12-26 | Pending | - | - | Open | - |
+| [BUG-011](../bug_report/vlsit_apb2tlul_bridge_impl_review.md#bug-011-the-delivered-simulation-flow-does-not-run) | The delivered simulation flow does not run | High | Tool or flow issue | impl_review | 2026-12-26 | Fix setup | VLSI Technology | 2026-12-26 | Closed | Makefile rewritten: verify compiles the assertion file and runs both configurations; targets all, check, sim, sim-narrow and clean added; script folder found without a personal path or set with SKILL; TMP and TEMP point to build/; the lint script gets a file list without comment lines, which it does not accept. verification/env/verificationMakefile now forwards to the root Makefile. README.md updated. Checked in clean clones with GNU make of MSYS2: make all and make -j4 all pass, make verify passes with seed 7 and 2000 transfers and with a CRLF Makefile, a broken RTL makes make sim fail. The two verification file names were not changed. On Linux only the command list (make -n) was checked. Branch fix/BUG-001 |
 | [BUG-012](../bug_report/vlsit_apb2tlul_bridge_impl_review.md#bug-012-a-large-part-of-the-verification-plan-does-not-exist) | A large part of the verification plan does not exist | High | Testbench defect | impl_review | 2026-12-26 | Pending | - | - | Open | - |
 | [BUG-013](../bug_report/vlsit_apb2tlul_bridge_impl_review.md#bug-013-the-fault-stimulus-is-too-narrow-to-detect-several-plausible-rtl-errors) | The fault stimulus is too narrow to detect several plausible RTL errors | Medium | Testbench defect | impl_review | 2026-12-26 | Pending | - | - | Open | - |
 | [BUG-014](../bug_report/vlsit_apb2tlul_bridge_impl_review.md#bug-014-the-claimed-results-have-no-evidence-in-the-repository) | The claimed results have no evidence in the repository | Medium | Tool or flow issue | impl_review | 2026-12-26 | Pending | - | - | Open | - |
@@ -53,7 +53,6 @@ Last update: 2026-12-26 by step `bug_fix`.
 | Bug ID | Title | Severity | Step | Decision | Status |
 |---|---|---|---|---|---|
 | [BUG-004](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-004-the-target-product-and-the-constant-zero-a_user-contradict-each-other) | The target product and the constant-zero a_user contradict each other | High | spec_review | Pending | Open |
-| [BUG-011](../bug_report/vlsit_apb2tlul_bridge_impl_review.md#bug-011-the-delivered-simulation-flow-does-not-run) | The delivered simulation flow does not run | High | impl_review | Pending | Open |
 | [BUG-012](../bug_report/vlsit_apb2tlul_bridge_impl_review.md#bug-012-a-large-part-of-the-verification-plan-does-not-exist) | A large part of the verification plan does not exist | High | impl_review | Pending | Open |
 | [BUG-003](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-003-no-defined-behaviour-when-only-the-requester-or-only-the-bridge-is-reset-during-a-transfer) | No defined behaviour when only the requester, or only the bridge, is reset during a transfer | Medium | spec_review | Pending | Open |
 | [BUG-005](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-005-protection-is-assigned-to-the-fabric-but-the-fabric-gets-no-attribute-to-decide-on) | Protection is assigned to the fabric but the fabric gets no attribute to decide on | Medium | spec_review | Pending | Open |
@@ -101,5 +100,9 @@ Oldest first; rows are only appended.
 | 2026-12-26 | bug_fix | BUG-002 | Decision | Pending -> Update document |
 | 2026-12-26 | bug_fix | BUG-002 | Status | Open -> Closed |
 | 2026-12-26 | bug_fix | BUG-002 | Resolution | - -> Specification section 8 limits PARA_SRC_ID to PARA_SRC_W minus the source bits that the fabric adds and recommends 0; DEC-015 and DEP-003 added. No RTL change. The integrator checks the limit, the bridge cannot detect it. Branch fix/BUG-001 |
+| 2026-12-26 | bug_fix | - | Step run | 0 bug(s), 0 pending, 0 closed; BUG-011: closed, make flow repaired |
+| 2026-12-26 | bug_fix | BUG-011 | Decision | Pending -> Fix setup |
+| 2026-12-26 | bug_fix | BUG-011 | Status | Open -> Closed |
+| 2026-12-26 | bug_fix | BUG-011 | Resolution | - -> Makefile rewritten: verify compiles the assertion file and runs both configurations; targets all, check, sim, sim-narrow and clean added; script folder found without a personal path or set with SKILL; TMP and TEMP point to build/; the lint script gets a file list without comment lines, which it does not accept. verification/env/verificationMakefile now forwards to the root Makefile. README.md updated. Checked in clean clones with GNU make of MSYS2: make all and make -j4 all pass, make verify passes with seed 7 and 2000 transfers and with a CRLF Makefile, a broken RTL makes make sim fail. The two verification file names were not changed. On Linux only the command list (make -n) was checked. Branch fix/BUG-001 |
 
 <!-- VLSIT_BUG_SUMMARY_END -->

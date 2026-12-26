@@ -22,7 +22,7 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 
 | Bug ID | Title | Severity | Classification | Proposed action | Engineer Confirmation | Status |
 |---|---|---|---|---|---|---|
-| BUG-011 | The delivered simulation flow does not run | High | Tool or flow issue | Fix setup | Pending | Open |
+| BUG-011 | The delivered simulation flow does not run | High | Tool or flow issue | Fix setup | Fix setup | Closed |
 | BUG-012 | A large part of the verification plan does not exist | High | Testbench defect | Fix setup | Pending | Open |
 | BUG-013 | The fault stimulus is too narrow to detect several plausible RTL errors | Medium | Testbench defect | Fix setup | Pending | Open |
 | BUG-014 | The claimed results have no evidence in the repository | Medium | Tool or flow issue | Update document | Pending | Open |
@@ -37,9 +37,9 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | High | 2 |
 | Medium | 2 |
 | Low | 1 |
-| Pending confirmation | 5 |
-| Engineer confirmed | 0 |
-| Closed | 0 |
+| Pending confirmation | 4 |
+| Engineer confirmed | 1 |
+| Closed | 1 |
 
 ## 3. Bugs
 
@@ -66,11 +66,11 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Severity | High: A clean clone can then reproduce the result with one command, which is the basis for every later sign-off. |
 | Proposed action | Fix setup: Add the assertion file to TB_SRCS, add the targets all and sim-narrow, set the script folder by a variable without a personal default, remove verificationMakefile, and restore the file names tb_apb_tlul_bridge.sv and apb_tlul_protocol_assertions.sv. |
 | Conclusion | make verify thiếu file assertion nên không elaborate được. make all trong README không tồn tại. verificationMakefile trỏ tới các đường dẫn cũ. Khi biên dịch đủ file thì regression pass. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Open |
+| Engineer Confirmation | Fix setup |
+| Engineer | VLSI Technology |
+| Date | 2026-12-26 |
+| Resolution | Makefile rewritten: verify compiles the assertion file and runs both configurations; targets all, check, sim, sim-narrow and clean added; script folder found without a personal path or set with SKILL; TMP and TEMP point to build/; the lint script gets a file list without comment lines, which it does not accept. verification/env/verificationMakefile now forwards to the root Makefile. README.md updated. Checked in clean clones with GNU make of MSYS2: make all and make -j4 all pass, make verify passes with seed 7 and 2000 transfers and with a CRLF Makefile, a broken RTL makes make sim fail. The two verification file names were not changed. On Linux only the command list (make -n) was checked. Branch fix/BUG-001 |
+| Status | Closed |
 
 ### BUG-012 A large part of the verification plan does not exist
 
