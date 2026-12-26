@@ -23,10 +23,10 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Bug ID | Title | Severity | Classification | Proposed action | Engineer Confirmation | Status |
 |---|---|---|---|---|---|---|
 | BUG-011 | The delivered simulation flow does not run | High | Tool or flow issue | Fix setup | Fix setup | Closed |
-| BUG-012 | A large part of the verification plan does not exist | High | Testbench defect | Fix setup | Pending | Open |
+| BUG-012 | A large part of the verification plan does not exist | High | Testbench defect | Fix setup | Fix setup | Closed |
 | BUG-013 | The fault stimulus is too narrow to detect several plausible RTL errors | Medium | Testbench defect | Fix setup | Fix setup | Closed |
-| BUG-014 | The claimed results have no evidence in the repository | Medium | Tool or flow issue | Update document | Pending | Open |
-| BUG-015 | Five unused inputs give lint warnings and have no recorded handling | Low | RTL defect | Fix RTL | Pending | Open |
+| BUG-014 | The claimed results have no evidence in the repository | Medium | Tool or flow issue | Update document | Update document | Closed |
+| BUG-015 | Five unused inputs give lint warnings and have no recorded handling | Low | RTL defect | Fix RTL | Fix RTL | Closed |
 
 ## 2. Summary
 
@@ -37,9 +37,9 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | High | 2 |
 | Medium | 2 |
 | Low | 1 |
-| Pending confirmation | 3 |
-| Engineer confirmed | 2 |
-| Closed | 2 |
+| Pending confirmation | 0 |
+| Engineer confirmed | 5 |
+| Closed | 5 |
 
 ## 3. Bugs
 
@@ -95,11 +95,11 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Severity | High: Without this the statement "all requirements verified" has no evidence for 6 of the 31 requirements. |
 | Proposed action | Fix setup: Implement the missing tests and coverage, or change section 15 to the plan that is really executed; extend cfg() to 0 to 8 and 0 to 6 cycles and loop the reset test over the three Access cycles. |
 | Conclusion | Không có functional coverage nào dù mục 15.1 coi đó là tiêu chí nghiệm thu. TEST-014, TEST-017, TEST-018 và phần CDC của TEST-016 chưa làm. Dải delay chỉ 0-3 thay vì 0-8 và 0-6. Reset chỉ thử ở một trạng thái. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Open |
+| Engineer Confirmation | Fix setup |
+| Engineer | VLSI Technology |
+| Date | 2026-12-26 |
+| Resolution | Coverage COV-001 to COV-006 (91 bins, a run fails on an unhit bin, includes the error counters of DEC-009); a_ready delay 0 to 8 and response delay 0 to 7 cycles; reset in A1, A2 and A3; TEST-014 (make param); TEST-016 CDC part, TEST-017 and TEST-018 as netlist checks (make struct). Section 15 now says that own clocked checks replace tlul_assert. Not done: a sign-off CDC or RDC tool. Results: verification/docs/test_results.md. Branch fix/BUG-001 |
+| Status | Closed |
 
 ### BUG-013 The fault stimulus is too narrow to detect several plausible RTL errors
 
@@ -153,11 +153,11 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Severity | Medium: A claim can then be checked against the RTL version it belongs to. |
 | Proposed action | Update document: Store the results as text or Markdown files with tool version, command and RTL hash, add the mutation list, and correct README.md and the documents under verification/docs to the present structure. |
 | Conclusion | Tài liệu nói có log lint, log mô phỏng và 15 mutation đã bắt được, nhưng repo không có log nào vì .gitignore loại *.log. README mô tả các thư mục không tồn tại. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Open |
+| Engineer Confirmation | Update document |
+| Engineer | VLSI Technology |
+| Date | 2026-12-26 |
+| Resolution | make results writes the tracked verification/docs/test_results.md with commands, tool versions, SHA-256 of every source file and all results; the 42 faulty copies are in verification/tests/run_mutation.py. README.md, spec/README.md and verification/docs corrected to the real structure. The earlier claim of 15 detected mutations is removed, because its list was never stored. Results: verification/docs/test_results.md. Branch fix/BUG-001 |
+| Status | Closed |
 
 ### BUG-015 Five unused inputs give lint warnings and have no recorded handling
 
@@ -182,11 +182,11 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Severity | Low: A clean lint run makes a new warning visible, and the unused net adds no logic after synthesis. |
 | Proposed action | Fix RTL: Join the five inputs in one named unused net in the top, so that lint is clean without a waiver, and record the reason for the NAM-08 and R-100 warnings in the lint folder. |
 | Conclusion | Verilator báo 5 input không dùng, spec yêu cầu waiver nhưng thư mục lint trống. 9 cảnh báo rule check đều có lý do: 8 tên theo giao thức, 1 do DEC-010 quy định. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Open |
+| Engineer Confirmation | Fix RTL |
+| Engineer | VLSI Technology |
+| Date | 2026-12-26 |
+| Resolution | The top joins i_apb_pprot[2], d_param, d_size, d_sink and d_user in the net w_unused; Verilator (-Wall) and slang (-Wextra) report 0 warnings without a waiver, for PARA_INTG_EN = 0 and 1. The reasons of the NAM-08, R-068 and R-100 warnings of the rule check are in lint/README.md. Results: verification/docs/test_results.md. Branch fix/BUG-001 |
+| Status | Closed |
 
 ## 4. Closing rules
 

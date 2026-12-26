@@ -25,13 +25,13 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | BUG-001 | A response with a foreign d_source ends the transfer and shifts every later response | High | Specification defect | Update document | Fix RTL | Closed |
 | BUG-002 | A legal PARA_SRC_ID fails behind an M:1 socket because upper source bits are lost | Medium | Specification defect | Update document | Update document | Closed |
 | BUG-003 | No defined behaviour when only the requester, or only the bridge, is reset during a transfer | Medium | Specification ambiguity | Update document | Update document | Closed |
-| BUG-004 | The target product and the constant-zero a_user contradict each other | High | Specification defect | Need more info | Pending | Open |
-| BUG-005 | Protection is assigned to the fabric but the fabric gets no attribute to decide on | Medium | Specification defect | Update document | Pending | Open |
-| BUG-006 | The application table promises a throughput the design does not have | Medium | Specification defect | Update document | Pending | Open |
-| BUG-007 | PARA_SRC_ID is truncated without a message; REQ-PARAM-001 is not implemented | Medium | Specification defect | Update document | Pending | Open |
-| BUG-008 | The timing contract has no number and names an SDC file that does not exist | Medium | Specification defect | Update document | Pending | Open |
-| BUG-009 | Two differences from REF-002 are not listed as deviations | Low | Specification defect | Update document | Pending | Open |
-| BUG-010 | Configuration table, references and decision states are out of date | Low | Specification defect | Update document | Pending | Open |
+| BUG-004 | The target product and the constant-zero a_user contradict each other | High | Specification defect | Need more info | Fix RTL | Closed |
+| BUG-005 | Protection is assigned to the fabric but the fabric gets no attribute to decide on | Medium | Specification defect | Update document | Fix RTL | Closed |
+| BUG-006 | The application table promises a throughput the design does not have | Medium | Specification defect | Update document | Update document | Closed |
+| BUG-007 | PARA_SRC_ID is truncated without a message; REQ-PARAM-001 is not implemented | Medium | Specification defect | Update document | Fix setup | Closed |
+| BUG-008 | The timing contract has no number and names an SDC file that does not exist | Medium | Specification defect | Update document | Update document | Closed |
+| BUG-009 | Two differences from REF-002 are not listed as deviations | Low | Specification defect | Update document | Update document | Closed |
+| BUG-010 | Configuration table, references and decision states are out of date | Low | Specification defect | Update document | Update document | Closed |
 
 ## 2. Summary
 
@@ -42,9 +42,9 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | High | 2 |
 | Medium | 6 |
 | Low | 2 |
-| Pending confirmation | 7 |
-| Engineer confirmed | 3 |
-| Closed | 3 |
+| Pending confirmation | 0 |
+| Engineer confirmed | 10 |
+| Closed | 10 |
 
 ## 3. Bugs
 
@@ -158,11 +158,11 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Severity | High: The integrator then knows before integration which fabrics are supported, and the main use case is no longer an open risk. |
 | Proposed action | Need more info: Close OI-001 and TBD-001 with the real tl_a_user_t. Then either limit the scope in section 1 to fabrics without integrity, or require an external integrity generator at the TL-UL port, or add the generation as a feature. |
 | Conclusion | Spec nhắm tới SoC kiểu OpenTitan nhưng a_user luôn bằng 0. Thiết bị có kiểm tra integrity có thể trả lỗi cho mọi truy cập. OI-001 và TBD-001 vẫn mở nên chưa thể coi IP dùng được cho mục tiêu đã nêu. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Open |
+| Engineer Confirmation | Fix RTL |
+| Engineer | VLSI Technology |
+| Date | 2026-12-26 |
+| Resolution | Engineer decision: generate the integrity in the RTL. New parameter PARA_INTG_EN (default 0) and module m_tlul_intg_gen: a_user carries instr_type, cmd_intg and data_intg in the OpenTitan layout, loaded into 14 flip-flops with channel A, no added cycle. DEC-017, REQ-FUNC-009, section 9.1; OI-001 and TBD-001 closed. Checked in two configurations against an independent model from the OpenTitan matrices (TL-20), and by 8 faulty copies. Limits: the response integrity in d_user is not checked and instr_type is always a data access. Results: verification/docs/test_results.md. Branch fix/BUG-001 |
+| Status | Closed |
 
 ### BUG-005 Protection is assigned to the fabric but the fabric gets no attribute to decide on
 
@@ -187,11 +187,11 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Severity | Medium: The security responsibility is then placed on a block that has the information to use it. |
 | Proposed action | Update document: State in section 18 that all accesses through the bridge share one privilege level, and require the integrator to filter PPROT before the bridge when that matters. Get an explicit confirmation of DEC-007. |
 | Conclusion | Spec nói fabric chịu trách nhiệm bảo vệ, nhưng PPROT bị bỏ và a_user bằng 0 nên fabric không phân biệt được truy cập đặc quyền hay không bảo mật. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Open |
+| Engineer Confirmation | Fix RTL |
+| Engineer | VLSI Technology |
+| Date | 2026-12-26 |
+| Resolution | Engineer decision: one new asynchronous input from an outside control register selects ignore or filter PPROT, through a 2-FF synchronizer. i_ctrl_pprot_filter_en, m_ctrl_sync, PARA_PPROT_CHK (default: reject unprivileged and non-secure). DEC-018, REQ-ERR-006, REQ-CLK-002, sections 7.2 and 18. Checked by TEST-020, APB-16, the netlist check of the synchronizer and 9 faulty copies. The filter is off for the first two clock edges after reset. Existing integrations must connect the new input. Results: verification/docs/test_results.md. Branch fix/BUG-001 |
+| Status | Closed |
 
 ### BUG-006 The application table promises a throughput the design does not have
 
@@ -216,11 +216,11 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Severity | Medium: The numbers then agree with the hard requirement and the DMA bandwidth is not overestimated by a factor of two. |
 | Proposed action | Update document: Replace the values with 4 cycles (3 with a same-cycle response) and compute the gain of early launch as 4 instead of 5 cycles, which is 25 percent longer without it. |
 | Conclusion | Bảng ứng dụng ghi 2 chu kỳ mỗi transfer, nhưng REQ-PERF-004 là 4 chu kỳ (thiết bị nhanh) hoặc 3 (trả lời cùng chu kỳ). 2 chu kỳ chỉ đúng với lỗi cục bộ, không có dữ liệu nào được truyền. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Open |
+| Engineer Confirmation | Update document |
+| Engineer | VLSI Technology |
+| Date | 2026-12-26 |
+| Resolution | Section 1.4: 4 cycles with a prompt device, 3 with a same-cycle response; 4 instead of 5 cycles, 25 percent longer without early launch; one idle cycle lowers the throughput by 20 percent. Results: verification/docs/test_results.md. Branch fix/BUG-001 |
+| Status | Closed |
 
 ### BUG-007 PARA_SRC_ID is truncated without a message; REQ-PARAM-001 is not implemented
 
@@ -245,11 +245,11 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Severity | Medium: A wrong source identifier in the SoC without any warning from lint, simulation or synthesis. |
 | Proposed action | Update document: Add a checker module in verification/env, bound to the top, with one elaboration error per rule of section 8, and run TEST-014 on it. |
 | Conclusion | PARA_SRC_ID bị cắt bit mà không có cảnh báo. Testbench cũng cắt giống RTL nên không phát hiện. Không file nào kiểm tra miền tham số, tức REQ-PARAM-001 chưa được hiện thực. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Open |
+| Engineer Confirmation | Fix setup |
+| Engineer | VLSI Technology |
+| Date | 2026-12-26 |
+| Resolution | verification/env/apb_tlul_param_chk.sv reports every rule of section 8 at elaboration; the testbench instantiates it and apb_tlul_bind.sv binds it. make param: 7 legal and 12 illegal sets with Icarus Verilog and slang, 38 of 38 cases right. The RTL itself still truncates PARA_SRC_ID when the check is not attached. Results: verification/docs/test_results.md. Branch fix/BUG-001 |
+| Status | Closed |
 
 ### BUG-008 The timing contract has no number and names an SDC file that does not exist
 
@@ -274,11 +274,11 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Severity | Medium: A reader can then judge whether early launch is feasible in the target SoC, which is the main architecture choice of this IP. |
 | Proposed action | Update document: Deliver a template SDC with an example period and input delays, state a reference budget for the APB input path, and correct the count to 103 (30 address, 32 write data, 32 read data, 9 control). |
 | Conclusion | Spec nói có giao file SDC nhưng repo không có. Tần số, input delay, diện tích, công suất đều TBD. Số flip-flop ghi 105, đếm theo danh sách thanh ghi là 103. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Open |
+| Engineer Confirmation | Update document |
+| Engineer | VLSI Technology |
+| Date | 2026-12-26 |
+| Resolution | Template sdc/m_apb_tlul_bridge.sdc with example values (5 ns, 50 percent external delay), reference budget and logic depth in section 17.1, count corrected to 105 flip-flops (103 plus the 2 synchronizer flip-flops), 119 with PARA_INTG_EN = 1, counted by Yosys. Not done: no timing tool or cell library was run, so the real frequency stays open as OI-004 and TBD-002. Results: verification/docs/test_results.md. Branch fix/BUG-001 |
+| Status | Closed |
 
 ### BUG-009 Two differences from REF-002 are not listed as deviations
 
@@ -303,11 +303,11 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Severity | Low: The compliance table is what an integrator reads first, so it must list every known difference. |
 | Proposed action | Update document: Add both differences with their reason to the Deviations column of section 2.3 and correct the sentence in section 6.3. |
 | Conclusion | REF-002 yêu cầu host bỏ qua response sai opcode, còn bridge trả PSLVERR. Lựa chọn này hợp lý nhưng chưa được ghi là deviation ở mục 2.3; việc không kiểm tra d_size cũng vậy. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Open |
+| Engineer Confirmation | Update document |
+| Engineer | VLSI Technology |
+| Date | 2026-12-26 |
+| Resolution | Section 2.3 lists the deviations with their reasons (wrong opcode ends with PSLVERR, d_size and d_param not checked, d_user integrity not checked); section 6.3 corrected. Results: verification/docs/test_results.md. Branch fix/BUG-001 |
+| Status | Closed |
 
 ### BUG-010 Configuration table, references and decision states are out of date
 
@@ -332,11 +332,11 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Severity | Low: The document then agrees with itself and every reference can be opened by its readers. |
 | Proposed action | Update document: Correct the two configuration tables and the test lists, replace the local paths by the public URLs with their commits, close DEC-006 and update spec/README.md. |
 | Conclusion | Bảng cấu hình thiếu FEAT-006, danh sách test của CFG-NARROW không khớp mục 15.2, link tài liệu chuẩn trỏ ra ngoài repo, DEC-006 còn chờ xác nhận, spec/README.md ghi sai số nguồn waveform. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Open |
+| Engineer Confirmation | Update document |
+| Engineer | VLSI Technology |
+| Date | 2026-12-26 |
+| Resolution | Sections 4 and 8 and the test lists corrected, FEAT-006 to FEAT-008 included; references are public URLs with commits; DEC-006 closed; spec/README.md updated. Results: verification/docs/test_results.md. Branch fix/BUG-001 |
+| Status | Closed |
 
 ## 4. Closing rules
 

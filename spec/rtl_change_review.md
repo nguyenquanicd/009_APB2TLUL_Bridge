@@ -1,5 +1,7 @@
 # RTL Change Review: APB2TLUL Bridge Rule-Check Repair
 
+> Historical record of the change of 2026-10-26. Its logs (`verification/tests/sanity/rule_fix_20261026/`) were never stored in this repository. Current results: `verification/docs/test_results.md`.
+
 **Plan version:** 1  
 **Status:** Approved and implemented; validation passed  
 **Target:** `common_rtl/009_APB2TLUL_Bridge`

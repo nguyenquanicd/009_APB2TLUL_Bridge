@@ -2,7 +2,7 @@
 // -----------------------------------------------------------------------------------------------
 // Protocol assertions for the APB4 completer port and the TL-UL host port of m_apb_tlul_bridge.
 //
-// 37 assertions. Each one is a named check with an antecedent and a consequent; the module counts how
+// 39 assertions. Each one is a named check with an antecedent and a consequent; the module counts how
 // often the antecedent was true (hits) and how often the consequent failed (fails), and reports an
 // assertion that never fired as NOT EXERCISED, so a check that proves nothing is visible.
 //
@@ -35,6 +35,8 @@ module apb_tlul_protocol_assertions #(
   parameter PARA_SRC_W  = 8,
   parameter PARA_SRC_ID = 0,
   parameter PARA_A_USER_W = 1,
+  parameter PARA_INTG_EN = 0,
+  parameter PARA_PPROT_CHK = 3,
   parameter MAX_WAIT    = 100     // longest legal wait in the Access phase for the models of the testbench
 ) (
   input wire clk,
@@ -44,6 +46,8 @@ module apb_tlul_protocol_assertions #(
   input wire penable,
   input wire pwrite,
   input wire [PARA_ADDR_W-1:0] paddr,
+  input wire [2:0] pprot,
+  input wire i_filter_on,           // expected level of the synchronized PPROT filter control
   input wire [3:0] pstrb,
   input wire [31:0] pwdata,
   input wire pready,
@@ -77,7 +81,7 @@ module apb_tlul_protocol_assertions #(
 );
 
   localparam [PARA_SRC_W-1:0] SRC = PARA_SRC_ID;
-  localparam NA = 37;
+  localparam NA = 39;
 
   integer hit [0:NA-1];
   integer bad [0:NA-1];
@@ -121,7 +125,7 @@ module apb_tlul_protocol_assertions #(
     nm[28] = "TL-15 BRIDGE: d_ready is high from the first cycle after reset";
     nm[29] = "TL-16 BRIDGE: a request starts only after an APB Setup phase";
     nm[30] = "TL-17 BRIDGE: a_source is the constant PARA_SRC_ID";
-    nm[31] = "TL-18 BRIDGE: size 4 bytes, full mask, Get or PutFullData, a_user 0";
+    nm[31] = "TL-18 BRIDGE: size 4 bytes, full mask, Get or PutFullData";
     nm[32] = "TL-19 reset: a_valid and d_ready are LOW (TileLink 3.2.2, REQ-RESET-001)";
     // CROSS (3)
     nm[33] = "CROSS-01 the APB completion reflects the TL-UL response (PSLVERR, PRDATA)";
@@ -129,6 +133,8 @@ module apb_tlul_protocol_assertions #(
     nm[35] = "CROSS-03 a legal APB request becomes the matching TL-UL request";
     // reset of the system (1)
     nm[36] = "APB-15 no Access phase in the first cycle after reset (DEP-002)";
+    nm[37] = "TL-20 BRIDGE: a_user is 0 or the right integrity (REQ-FUNC-009)";
+    nm[38] = "APB-16 BRIDGE: PPROT reject: PSLVERR, no TL-UL request (REQ-ERR-006)";
   end
 
   // ---------------------------------------------------------------- one check
@@ -159,6 +165,7 @@ module apb_tlul_protocol_assertions #(
   reg psel_q = 1'b0, penable_q = 1'b0, pready_q = 1'b0, pwrite_q = 1'b0;
   reg [PARA_ADDR_W-1:0] paddr_q = 0;
   reg [3:0] pstrb_q = 4'h0;
+  reg [2:0] pprot_q = 3'h0;
   reg [31:0] pwdata_q = 32'h0;
   reg av_q = 1'b0, ar_q = 1'b0;
   reg [2:0] aop_q = 0;
@@ -172,6 +179,7 @@ module apb_tlul_protocol_assertions #(
   reg [1:0] st_size = 0;
   reg x_valid = 1'b0, x_err = 1'b0;
   reg [31:0] x_data = 32'h0;
+  reg setup_rej_q = 1'b0;
   reg setup_q = 1'b0, setup_legal_q = 1'b0, setup_wr_q = 1'b0;
   reg [PARA_ADDR_W-1:0] setup_addr_q = 0;
   reg [31:0] setup_wdata_q = 32'h0;
@@ -183,7 +191,133 @@ module apb_tlul_protocol_assertions #(
   wire fire   = a_valid & a_ready;
   wire resp   = d_valid & d_ready;
   wire setup  = psel & ~penable;
-  wire legal  = (paddr[1:0] == 2'b00) & (~pwrite | (pstrb == 4'hF));
+  wire reject = i_filter_on & ((((PARA_PPROT_CHK & 1) != 0) & ~pprot[0]) | (((PARA_PPROT_CHK & 2) != 0) & pprot[1]));
+  wire legal  = (paddr[1:0] == 2'b00) & (~pwrite | (pstrb == 4'hF)) & ~reject;
+
+  // Expected a_user, independent of the RTL: the check bits are the sum of one 7-bit column per
+  // bit that is 1 (the RTL uses one mask per check bit). The columns were generated from the
+  // OpenTitan files prim_secded_inv_39_32_enc.sv and prim_secded_inv_64_57_enc.sv.
+  function [6:0] col_data;
+    input integer i;
+    case (i)
+      0: col_data = 7'h19;
+      1: col_data = 7'h54;
+      2: col_data = 7'h61;
+      3: col_data = 7'h34;
+      4: col_data = 7'h1A;
+      5: col_data = 7'h15;
+      6: col_data = 7'h2A;
+      7: col_data = 7'h4C;
+      8: col_data = 7'h45;
+      9: col_data = 7'h38;
+      10: col_data = 7'h49;
+      11: col_data = 7'h0D;
+      12: col_data = 7'h51;
+      13: col_data = 7'h31;
+      14: col_data = 7'h68;
+      15: col_data = 7'h07;
+      16: col_data = 7'h1C;
+      17: col_data = 7'h0B;
+      18: col_data = 7'h25;
+      19: col_data = 7'h26;
+      20: col_data = 7'h46;
+      21: col_data = 7'h0E;
+      22: col_data = 7'h70;
+      23: col_data = 7'h32;
+      24: col_data = 7'h2C;
+      25: col_data = 7'h13;
+      26: col_data = 7'h23;
+      27: col_data = 7'h62;
+      28: col_data = 7'h4A;
+      29: col_data = 7'h29;
+      30: col_data = 7'h16;
+      31: col_data = 7'h52;
+      default: col_data = 7'h00;
+    endcase
+  endfunction
+  function [6:0] col_cmd;
+    input integer i;
+    case (i)
+      0: col_cmd = 7'h07;
+      1: col_cmd = 7'h0B;
+      2: col_cmd = 7'h13;
+      3: col_cmd = 7'h23;
+      4: col_cmd = 7'h43;
+      5: col_cmd = 7'h0D;
+      6: col_cmd = 7'h15;
+      7: col_cmd = 7'h25;
+      8: col_cmd = 7'h45;
+      9: col_cmd = 7'h19;
+      10: col_cmd = 7'h29;
+      11: col_cmd = 7'h49;
+      12: col_cmd = 7'h31;
+      13: col_cmd = 7'h51;
+      14: col_cmd = 7'h61;
+      15: col_cmd = 7'h0E;
+      16: col_cmd = 7'h16;
+      17: col_cmd = 7'h26;
+      18: col_cmd = 7'h46;
+      19: col_cmd = 7'h1A;
+      20: col_cmd = 7'h2A;
+      21: col_cmd = 7'h4A;
+      22: col_cmd = 7'h32;
+      23: col_cmd = 7'h52;
+      24: col_cmd = 7'h62;
+      25: col_cmd = 7'h1C;
+      26: col_cmd = 7'h2C;
+      27: col_cmd = 7'h4C;
+      28: col_cmd = 7'h34;
+      29: col_cmd = 7'h54;
+      30: col_cmd = 7'h64;
+      31: col_cmd = 7'h38;
+      32: col_cmd = 7'h58;
+      33: col_cmd = 7'h68;
+      34: col_cmd = 7'h70;
+      35: col_cmd = 7'h1F;
+      36: col_cmd = 7'h2F;
+      37: col_cmd = 7'h4F;
+      38: col_cmd = 7'h37;
+      39: col_cmd = 7'h57;
+      40: col_cmd = 7'h67;
+      41: col_cmd = 7'h3B;
+      42: col_cmd = 7'h5B;
+      43: col_cmd = 7'h6B;
+      44: col_cmd = 7'h73;
+      45: col_cmd = 7'h3D;
+      46: col_cmd = 7'h5D;
+      47: col_cmd = 7'h6D;
+      48: col_cmd = 7'h75;
+      49: col_cmd = 7'h79;
+      50: col_cmd = 7'h3E;
+      51: col_cmd = 7'h5E;
+      52: col_cmd = 7'h6E;
+      53: col_cmd = 7'h76;
+      54: col_cmd = 7'h7A;
+      55: col_cmd = 7'h7C;
+      56: col_cmd = 7'h7F;
+      default: col_cmd = 7'h00;
+    endcase
+  endfunction
+  function [6:0] sum_data;
+    input [31:0] v;
+    integer b;
+    begin
+      sum_data = 7'h2A;
+      for (b = 0; b < 32; b = b + 1) if (v[b]) sum_data = sum_data ^ col_data(b);
+    end
+  endfunction
+  function [6:0] sum_cmd;
+    input [56:0] v;
+    integer b;
+    begin
+      sum_cmd = 7'h2A;
+      for (b = 0; b < 57; b = b + 1) if (v[b]) sum_cmd = sum_cmd ^ col_cmd(b);
+    end
+  endfunction
+  wire [31:0] addr32 = a_address;
+  wire [56:0] cmd_word = {14'd0, 4'h9, addr32, a_opcode, a_mask};
+  wire [31:0] user32 = (PARA_INTG_EN != 0) ? {14'd0, 4'h9, sum_cmd(cmd_word), sum_data(a_data)} : 32'd0;
+  wire [PARA_A_USER_W-1:0] exp_user = user32[PARA_A_USER_W-1:0];
 
   reg resp_real, exp_err, cur_rd;
   reg [PARA_SRC_W-1:0] cur_src;
@@ -209,10 +343,10 @@ module apb_tlul_protocol_assertions #(
       chk(1,  setup_q, psel & penable);
       chk(2,  access_q & ~pready_q, psel & penable);
       chk(3,  psel_q & ~compl_q & psel,
-              (paddr === paddr_q) & (pwrite === pwrite_q) & (pstrb === pstrb_q) &
+              (paddr === paddr_q) & (pwrite === pwrite_q) & (pstrb === pstrb_q) & (pprot === pprot_q) &
               (~pwrite | (pwdata === pwdata_q)));
       chk(4,  psel & ~pwrite & i_chk_pstrb_rd, pstrb == 4'h0);
-      chk(5,  psel, (^{paddr, pwrite, pstrb, penable}) !== 1'bx && (~pwrite | (^pwdata) !== 1'bx));
+      chk(5,  psel, (^{paddr, pwrite, pstrb, pprot, penable}) !== 1'bx && (~pwrite | (^pwdata) !== 1'bx));
       chk(6,  access, (pready !== 1'bx) && (~compl || ((pslverr !== 1'bx) && (pwrite || pslverr || (^prdata) !== 1'bx))));
       chk(7,  pslverr, pready);
       chk(8,  pready, psel & penable);
@@ -255,7 +389,9 @@ module apb_tlul_protocol_assertions #(
       chk(29, a_valid & ~av_q, setup_q);
       chk(30, a_valid, a_source === SRC);
       chk(31, a_valid, (a_size === 2'b10) && (a_mask === 4'hF) &&
-                       ((a_opcode === 3'b000) || (a_opcode === 3'b100)) && (a_user === {PARA_A_USER_W{1'b0}}));
+                       ((a_opcode === 3'b000) || (a_opcode === 3'b100)));
+      chk(37, a_valid, a_user === exp_user);
+      chk(38, setup_q & setup_rej_q, pready & pslverr & ~a_valid & (prdata === 32'h0));
 
       // ============================== CROSS ==============================
       chk(33, x_valid, pready && (pslverr === x_err) && (prdata === x_data));
@@ -287,11 +423,12 @@ module apb_tlul_protocol_assertions #(
       wait_cnt = (access & ~pready) ? wait_cnt + 1 : 0;
       setup_q       = setup;
       setup_legal_q = legal;
+      setup_rej_q   = reject;
       setup_wr_q    = pwrite;
       setup_addr_q  = paddr;
       setup_wdata_q = pwdata;
       psel_q = psel; penable_q = penable; pready_q = pready; pwrite_q = pwrite;
-      paddr_q = paddr; pstrb_q = pstrb; pwdata_q = pwdata;
+      paddr_q = paddr; pstrb_q = pstrb; pprot_q = pprot; pwdata_q = pwdata;
       av_q = a_valid; ar_q = a_ready; aop_q = a_opcode; asz_q = a_size; asrc_q = a_source;
       aaddr_q = a_address; amask_q = a_mask; adata_q = a_data;
     end

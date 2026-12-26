@@ -22,7 +22,7 @@ module m_apb_tlul_bridge #(
   // Parameter values: 0 to 2^PARA_SRC_W - 1; default is 0.
   // Parameter unit: none
   parameter logic [31:0] PARA_SRC_ID = '0,
-  // Parameter Description: width of the a_user bits, which are always driven to zero.
+  // Parameter Description: width of the a_user bits; OpenTitan uses 23 with the bus integrity.
   // Parameter values: legal range is 1 to 32; default is 1.
   // Parameter unit: bit
   parameter logic [31:0] PARA_A_USER_W = 1,
@@ -33,11 +33,22 @@ module m_apb_tlul_bridge #(
   // Parameter Description: width of the unused d_user input; it has no effect on behavior.
   // Parameter values: legal range is 1 to 32; default is 1.
   // Parameter unit: bit
-  parameter logic [31:0] PARA_D_USER_W = 1
+  parameter logic [31:0] PARA_D_USER_W = 1,
+  // Parameter Description: 1 = generate the OpenTitan bus integrity in a_user, 0 = a_user is zero.
+  // Parameter values: 0 or 1; default is 0. The value 1 needs PARA_A_USER_W of 18 or more.
+  // Parameter unit: none
+  parameter logic [31:0] PARA_INTG_EN = 0,
+  // Parameter Description: PPROT checks of the filter; bit 0 wants privileged, bit 1 wants secure.
+  // Parameter values: 1 to 3; default is 3 (both checks).
+  // Parameter unit: none
+  parameter logic [31:0] PARA_PPROT_CHK = 3
 ) (
   // Clock and reset
   input  wire                      i_clk_core,
   input  wire                      i_rst_n_core,
+
+  // Control level from an external register, asynchronous to the clock: 1 = filter PPROT
+  input  wire                      i_ctrl_pprot_filter_en,
 
   // APB4 completer interface
   input  wire                      i_apb_psel,
@@ -77,9 +88,7 @@ module m_apb_tlul_bridge #(
 );
 
   // Interconnect between the APB side and the TL-UL side: a request bundle and a response bundle.
-  // The inputs i_apb_pprot, i_tlul_d_param, i_tlul_d_size, i_tlul_d_sink and i_tlul_d_user are
-  // present for integration only and are not used (PPROT is ignored; the response check does not
-  // use d_size, d_param, d_sink or d_user).
+  logic w_pprot_filter_en;
   logic w_req_launch;
   logic w_req_wr;
   logic w_resp_valid;
@@ -87,10 +96,24 @@ module m_apb_tlul_bridge #(
   logic [PARA_ADDR_W-3:0] w_req_addr;
   logic [31:0] w_req_wdata;
   logic [31:0] w_resp_rdata;
+  logic [PARA_D_SINK_W+PARA_D_USER_W+5:0] w_unused;
+
+  // Inputs that are present for integration only: the instruction bit of PPROT, and the response
+  // fields d_param, d_size, d_sink and d_user, which the response check does not use.
+  assign w_unused = {i_apb_pprot[2], i_tlul_d_param, i_tlul_d_size, i_tlul_d_sink, i_tlul_d_user};
+
+  // Synchronizer of the filter control: the only signal that is asynchronous to the clock.
+  m_ctrl_sync u_pprot_sync (
+    .i_clk_core    (i_clk_core),
+    .i_rst_n_core  (i_rst_n_core),
+    .i_async_level (i_ctrl_pprot_filter_en),
+    .o_sync_level  (w_pprot_filter_en)
+  );
 
   // APB side: detects the Setup phase, checks and launches the request, returns the completion.
   m_apb_if #(
-    .PARA_ADDR_W (PARA_ADDR_W)
+    .PARA_ADDR_W    (PARA_ADDR_W),
+    .PARA_PPROT_CHK (PARA_PPROT_CHK)
   ) u_apb_if (
     .i_clk_core    (i_clk_core),
     .i_rst_n_core  (i_rst_n_core),
@@ -100,9 +123,11 @@ module m_apb_tlul_bridge #(
     .i_resp_valid  (w_resp_valid),
     .i_resp_err    (w_resp_err),
     .i_apb_paddr   (i_apb_paddr),
+    .i_apb_pprot   (i_apb_pprot[1:0]),
     .i_apb_pstrb   (i_apb_pstrb),
     .i_apb_pwdata  (i_apb_pwdata),
     .i_resp_rdata  (w_resp_rdata),
+    .i_pprot_filter_en (w_pprot_filter_en),
     .o_req_launch  (w_req_launch),
     .o_req_wr      (w_req_wr),
     .o_apb_pready  (o_apb_pready),
@@ -117,7 +142,8 @@ module m_apb_tlul_bridge #(
     .PARA_ADDR_W   (PARA_ADDR_W),
     .PARA_SRC_W    (PARA_SRC_W),
     .PARA_SRC_ID   (PARA_SRC_ID),
-    .PARA_A_USER_W (PARA_A_USER_W)
+    .PARA_A_USER_W (PARA_A_USER_W),
+    .PARA_INTG_EN  (PARA_INTG_EN)
   ) u_tlul_if (
     .i_clk_core       (i_clk_core),
     .i_rst_n_core     (i_rst_n_core),

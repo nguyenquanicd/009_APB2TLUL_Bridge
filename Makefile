@@ -1,12 +1,13 @@
 # 009_APB2TLUL_Bridge - RTL rule check, lint and self-checking simulation.
 #
-#   make verify        the three simulation configurations; needs only Icarus Verilog
-#   make all           rule check, lint and the three simulation configurations
+#   make verify        the five simulation configurations; needs only Icarus Verilog
+#   make all           rule check, lint, simulations, parameter test and structure check
+#   make results       everything, also seed 7 and the mutation run; writes verification/docs/test_results.md
 #   make sim SEED=7 N=2000     another random seed and more random transfers
 #   make help          every target and option
 #
 # Needs GNU make with a POSIX shell (Linux, or MSYS2 / Git Bash on Windows). The OSS CAD Suite
-# contains Icarus Verilog, Verilator and slang. The targets check and lint also need Python 3 and
+# contains Icarus Verilog, Verilator, slang and Yosys. The targets check and lint also need Python 3 and
 # the scripts of the skill vlsit-rtl-generator (option SKILL). Every target returns non-zero when it fails.
 
 .DEFAULT_GOAL := help
@@ -34,39 +35,53 @@ TB_TOP   := tb_apb_tlul_bridge
 FLIST    := rtl/filelist.f
 RTL_SRCS := $(addprefix rtl/,$(shell sed -n 's/\r$$//; /^[^\#].*\.sv$$/p' $(FLIST)))
 TB_SRCS  := verification/tests/verificationapb_tlul_protocol_assertions.sv \
+            verification/env/apb_tlul_param_chk.sv verification/env/apb_tlul_coverage.sv \
             verification/env/verificationtb_apb_tlul_bridge.sv
-NARROW   := -P$(TB_TOP).PARA_ADDR_W=16 -P$(TB_TOP).PARA_SRC_W=1 -P$(TB_TOP).PARA_SRC_ID=1
-
-WIDE     := -P$(TB_TOP).PARA_SRC_ID=90 -P$(TB_TOP).PARA_A_USER_W=16 -P$(TB_TOP).PARA_D_SINK_W=4 \
-            -P$(TB_TOP).PARA_D_USER_W=32
+# Simulation configurations; verification/tests/common.py holds the same list.
+SIMS     := sim-base sim-narrow sim-wide sim-intg sim-intg-narrow
+PAR_base        :=
+PAR_narrow      := ADDR_W=16 SRC_W=1 SRC_ID=1 PPROT_CHK=1
+PAR_wide        := SRC_ID=90 A_USER_W=16 D_SINK_W=4 D_USER_W=32 PPROT_CHK=2
+PAR_intg        := INTG_EN=1 A_USER_W=23 D_USER_W=14
+PAR_intg-narrow := INTG_EN=1 A_USER_W=18 ADDR_W=16
 
 BUILD    := build
 SANITY   ?= verification/tests/sanity
 SEED     ?= 1
 N        ?= 400
+JOBS     ?= 4
+export JOBS
 
 # The Windows build of iverilog stops when TMP/TEMP name a missing folder, so build/ is used.
-sim sim-narrow sim-wide: export TMP    := $(or $(shell cygpath -m "$(CURDIR)/$(BUILD)" 2>/dev/null),$(CURDIR)/$(BUILD))
-sim sim-narrow sim-wide: export TEMP   := $(or $(shell cygpath -m "$(CURDIR)/$(BUILD)" 2>/dev/null),$(CURDIR)/$(BUILD))
+$(SIMS): export TMP    := $(or $(shell cygpath -m "$(CURDIR)/$(BUILD)" 2>/dev/null),$(CURDIR)/$(BUILD))
+$(SIMS): export TEMP   := $(or $(shell cygpath -m "$(CURDIR)/$(BUILD)" 2>/dev/null),$(CURDIR)/$(BUILD))
 
-.PHONY: help all check rule lint verify sim sim-narrow sim-wide clean need-skill
+.PHONY: help all check rule lint verify sim $(SIMS) param struct mutation results clean need-skill
 
 help:
-	@echo "make verify      sim, sim-narrow and sim-wide (needs only Icarus Verilog)"
-	@echo "make all         check, lint and verify"
+	@echo "make verify      the five simulation configurations (needs only Icarus Verilog)"
+	@echo "make all         check, lint, verify, param and struct"
 	@echo "make check       VLSIT RTL rule check (also: make rule)"
 	@echo "make lint        Verilator and slang lint"
-	@echo "make sim         testbench, default parameters"
-	@echo "make sim-narrow  testbench, PARA_ADDR_W=16 PARA_SRC_W=1 PARA_SRC_ID=1"
-	@echo "make sim-wide    testbench, PARA_SRC_ID=90 PARA_A_USER_W=16 PARA_D_SINK_W=4 PARA_D_USER_W=32"
+	@echo "make sim         testbench, default parameters (also: make sim-base)"
+	@echo "make sim-narrow  testbench, $(PAR_narrow)"
+	@echo "make sim-wide    testbench, $(PAR_wide)"
+	@echo "make sim-intg    testbench, $(PAR_intg)"
+	@echo "make sim-intg-narrow  testbench, $(PAR_intg-narrow)"
+	@echo "make param       legal and illegal parameter sets (Icarus Verilog and slang)"
+	@echo "make struct      netlist checks: reset, clock, outputs, synchronizer (Yosys)"
+	@echo "make mutation    faulty copies of the RTL must be detected"
+	@echo "make results     all, seed 7 and mutation; writes verification/docs/test_results.md"
 	@echo "make clean       remove $(BUILD)/"
 	@echo "Logs and reports go to $(SANITY)/"
-	@echo "Options: SEED N OSSCAD PYTHON SKILL SANITY"
+	@echo "Options: SEED N JOBS OSSCAD PYTHON SKILL SANITY"
 
-all: check lint verify
+all: check lint verify param struct
 	@echo "ALL CHECKS PASSED (results in $(SANITY)/)"
 
-verify: sim sim-narrow sim-wide
+verify: $(SIMS)
+
+sim: sim-base
 
 $(BUILD) $(SANITY):
 	@mkdir -p $@
@@ -76,26 +91,39 @@ need-skill:
 	  echo "ERROR: scripts of vlsit-rtl-generator not found; run make with SKILL=<folder of vlsit_rtl_check.py>"; exit 2; }
 
 check rule: need-skill | $(SANITY)
-	"$(PYTHON)" "$(SKILL)/vlsit_rtl_check.py" check rtl --report $(SANITY)/rtl_check_report.md
+	"$(PYTHON)" "$(SKILL)/vlsit_rtl_check.py" check rtl --report $(SANITY)/rtl_check_report.md > $(SANITY)/rtl_check_run.log 2>&1; rc=$$?; cat $(SANITY)/rtl_check_run.log; exit $$rc
+
+# The lint script cannot set a parameter, so the branch PARA_INTG_EN=1 calls the tools directly.
+lint_intg = log=$(SANITY)/lint_$(1)_intg.log; $(2) > $$log 2>&1; rc=$$?; w=$$(grep -ciE 'warning[-:]' $$log); \
+  if [ $$rc -eq 0 ] && [ $$w -eq 0 ]; then r=PASS; else r=FAIL; cat $$log; fi; \
+  echo "RESULT: $$r ($$w warnings)" | tee -a $$log; [ $$r = PASS ]
 
 # The lint script does not accept the comment lines of the filelist, so it gets a plain list.
 lint: need-skill | $(BUILD) $(SANITY)
 	@printf '%s\n' $(addprefix ../,$(RTL_SRCS)) > $(BUILD)/lint.f
 	@rm -f $(SANITY)/lint_verilator.log $(SANITY)/lint_slang.log
-	"$(PYTHON)" "$(SKILL)/vlsit_lint_rtl.py" lint $(BUILD)/lint.f --top $(TOP) --tool verilator --log $(SANITY)/lint_verilator.log
-	"$(PYTHON)" "$(SKILL)/vlsit_lint_rtl.py" lint $(BUILD)/lint.f --top $(TOP) --tool slang --log $(SANITY)/lint_slang.log
+	"$(PYTHON)" "$(SKILL)/vlsit_lint_rtl.py" lint $(BUILD)/lint.f --top $(TOP) --tool verilator --log $(SANITY)/lint_verilator.log > $(SANITY)/lint_verilator_run.log 2>&1; rc=$$?; cat $(SANITY)/lint_verilator_run.log; exit $$rc
+	"$(PYTHON)" "$(SKILL)/vlsit_lint_rtl.py" lint $(BUILD)/lint.f --top $(TOP) --tool slang --log $(SANITY)/lint_slang.log > $(SANITY)/lint_slang_run.log 2>&1; rc=$$?; cat $(SANITY)/lint_slang_run.log; exit $$rc
+	@$(call lint_intg,verilator,verilator --lint-only -Wall -GPARA_INTG_EN=1 -GPARA_A_USER_W=23 --top-module $(TOP) $(RTL_SRCS))
+	@$(call lint_intg,slang,slang -Wextra -GPARA_INTG_EN=1 -GPARA_A_USER_W=23 --top $(TOP) $(RTL_SRCS))
 
-sim: | $(BUILD) $(SANITY)
-	$(IVERILOG) -g2012 -s $(TB_TOP) -o $(BUILD)/sim_default.vvp $(RTL_SRCS) $(TB_SRCS)
-	@$(VVP) $(BUILD)/sim_default.vvp +SEED=$(SEED) +N=$(N) > $(SANITY)/sim_default.log 2>&1; rc=$$?; cat $(SANITY)/sim_default.log; exit $$rc
+$(SIMS): sim-%: | $(BUILD) $(SANITY)
+	$(IVERILOG) -g2012 -s $(TB_TOP) $(addprefix -P$(TB_TOP).PARA_,$(PAR_$*)) -o $(BUILD)/sim_$*.vvp $(RTL_SRCS) $(TB_SRCS)
+	@log=$(SANITY)/sim_$(subst -,_,$*).log; $(VVP) $(BUILD)/sim_$*.vvp +SEED=$(SEED) +N=$(N) > $$log 2>&1; rc=$$?; cat $$log; exit $$rc
 
-sim-narrow: | $(BUILD) $(SANITY)
-	$(IVERILOG) -g2012 -s $(TB_TOP) $(NARROW) -o $(BUILD)/sim_narrow.vvp $(RTL_SRCS) $(TB_SRCS)
-	@$(VVP) $(BUILD)/sim_narrow.vvp +SEED=$(SEED) +N=$(N) > $(SANITY)/sim_narrow.log 2>&1; rc=$$?; cat $(SANITY)/sim_narrow.log; exit $$rc
+param struct mutation: | $(BUILD) $(SANITY)
+	@"$(PYTHON)" verification/tests/$(SCRIPT) > $(SANITY)/$@.log 2>&1; rc=$$?; cat $(SANITY)/$@.log; exit $$rc
+param:    SCRIPT := run_param_test.py
+struct:   SCRIPT := check_structure.py
+mutation: SCRIPT := run_mutation.py
 
-sim-wide: | $(BUILD) $(SANITY)
-	$(IVERILOG) -g2012 -s $(TB_TOP) $(WIDE) -o $(BUILD)/sim_wide.vvp $(RTL_SRCS) $(TB_SRCS)
-	@$(VVP) $(BUILD)/sim_wide.vvp +SEED=$(SEED) +N=$(N) > $(SANITY)/sim_wide.log 2>&1; rc=$$?; cat $(SANITY)/sim_wide.log; exit $$rc
+results:
+	@rm -rf $(SANITY)/seed7
+	@$(MAKE) --no-print-directory all
+	@$(MAKE) --no-print-directory verify SEED=7 N=2000 SANITY=$(SANITY)/seed7
+	@$(MAKE) --no-print-directory mutation
+	@cp $(SANITY)/rtl_check_report.md verification/docs/tests__sanityrtl_check_report.md
+	@"$(PYTHON)" verification/tests/collect_results.py $(SANITY)
 
 clean:
 	@rm -rf $(BUILD)

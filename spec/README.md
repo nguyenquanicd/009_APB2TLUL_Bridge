@@ -16,8 +16,8 @@ README này dẫn tới các tài liệu đặc tả chính và giải thích ch
 
 ## Block diagrams and key figures / Sơ đồ khối và hình chính
 
-- No editable draw.io block diagram is currently present. / Hiện chưa có sơ đồ khối draw.io có thể chỉnh sửa.
-- `figures/` contains 11 rendered SVG/PNG asset(s) and 0 waveform JSON/HTML source(s), when present. / `figures/` có 11 hình SVG/PNG đã render và 0 nguồn waveform JSON/HTML, nếu có.
+- `figures/block_diagram.*` — Block diagram; `block_diagram.json` is its source, there is no draw.io file. It shows version 0.1, without the control synchronizer and the integrity generator. / Sơ đồ khối, nguồn là `block_diagram.json`, không có file draw.io; hình vẽ bản 0.1, chưa có bộ đồng bộ và bộ sinh integrity.
+- Nine waveforms, each as a WaveDrom source (`.json`) and a rendering (`.svg`) with the same name. / Chín waveform, mỗi hình có nguồn WaveDrom (`.json`) và hình render (`.svg`) cùng tên.
 
 ## Other important directories / Thư mục quan trọng khác
 

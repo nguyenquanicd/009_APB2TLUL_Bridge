@@ -3,7 +3,7 @@ document_type: asic_ip_design_specification
 document_id: "VLSIT-APB-TLUL-BRIDGE-SPEC"
 title: "APB4 to TL-UL Bridge Design Specification"
 ip_name: "m_apb_tlul_bridge"
-version: "0.1"
+version: "0.2"
 status: "Draft"
 language: "SystemVerilog IEEE 1800-2017"
 rtl_rules: "VLSIT_RTL_Design_Rule.md"
@@ -49,20 +49,20 @@ csr_spec: "Not required (no software-visible registers)"
 
 The bridge lets one APB4 Requester (for example a peripheral subsystem or a debug port) access a TL-UL fabric or device of the OpenTitan type. It is an APB4 Completer on one side and a TL-UL host (manager) on the other. Each APB transfer becomes one TL-UL request, and the TL-UL response becomes the APB completion.
 
-The design goals are low latency and clean timing: the TL-UL request is launched from flip-flops in the first APB access cycle (see "early launch" in section 5.3), every output that changes toward either bus comes directly from a flip-flop, there is one clock domain, and the APB-facing logic and the TL-UL-facing logic are in separate modules.
+The design goals are low latency and clean timing: the TL-UL request is launched from flip-flops in the first APB access cycle (see "early launch" in section 5.3), every output that changes toward either bus comes directly from a flip-flop, there is one clock domain with one synchronized control input, and the APB-facing logic and the TL-UL-facing logic are in separate modules.
 
-**Included:** APB4 Completer port; TL-UL host port (32-bit data, OpenTitan profile); one outstanding request; full-strobe writes (PutFullData) and word reads (Get); back-to-back transfers with PSEL held high; error mapping to PSLVERR; one clock domain and one reset.
+**Included:** APB4 Completer port; TL-UL host port (32-bit data, OpenTitan profile); one outstanding request; full-strobe writes (PutFullData) and word reads (Get); back-to-back transfers with PSEL held high; error mapping to PSLVERR; an optional PPROT filter that an external register switches on; optional generation of the OpenTitan bus integrity in a_user; one clock domain and one reset.
 
-**Excluded:** partial writes (any PSTRB other than 4'b1111); byte or half-word accesses; TL-UL bursts and multiple outstanding requests; the TL-UL-to-APB direction; TL-UL bus integrity generation or checking; a response timeout (the SoC watchdog handles a device that never responds, DEC-003); address decoding or protection; clock-domain crossing; software-visible registers.
+**Excluded:** partial writes (any PSTRB other than 4'b1111); byte or half-word accesses; TL-UL bursts and multiple outstanding requests; the TL-UL-to-APB direction; checking of the TL-UL response integrity (d_user); a response timeout (the SoC watchdog handles a device that never responds, DEC-003); address decoding; protection by address; clock-domain crossing of the buses; software-visible registers.
 
 ### 1.2 Deployment assumptions
 
 | Item | Specification |
 |---|---|
 | Target SoC / product class | Microcontroller-class SoC with an OpenTitan-style TL-UL interconnect and an APB4 peripheral subsystem |
-| Technology / library assumptions | Synchronous digital standard-cell flow; no technology-specific cells (no memories, ICGs or synchronizers) |
+| Technology / library assumptions | Synchronous digital standard-cell flow; no memories and no ICGs; one library cell, the 2-FF synchronizer VLSIT_CELL_SYNC_2FF_RN |
 | Operating modes and workload | Low-rate control accesses with low latency; no streaming traffic |
-| Security / privilege context | No privilege decision in the bridge; protection is enforced by the TL-UL fabric (section 18) |
+| Security / privilege context | The PPROT filter of the bridge is the only place that sees PPROT; the TL-UL side sees every access of the bridge as one host with one privilege level (section 18) |
 | External dependencies | A protocol-compliant APB Requester; a TL-UL device or crossbar that returns exactly one response per request; a reset controller (DEP-001, DEP-002) |
 
 ### 1.3 Feature summary
@@ -75,6 +75,8 @@ The design goals are low latency and clean timing: the TL-UL request is launched
 | FEAT-004 | Local error response for unsupported strobe or misaligned address | Required | Always present | REQ-ERR-001, REQ-ERR-002 |
 | FEAT-005 | TL-UL response checking and error mapping | Required | Always present | REQ-ERR-003 to REQ-ERR-005 |
 | FEAT-006 | Back-to-back APB transfers with PSEL held high | Required | Always present | REQ-FUNC-008, REQ-PERF-004 |
+| FEAT-007 | PPROT filter, switched on by an asynchronous control input | Required | Always present; PARA_PPROT_CHK selects the checks | REQ-ERR-006, REQ-CLK-002 |
+| FEAT-008 | Generation of the OpenTitan command and data integrity in a_user | Optional | PARA_INTG_EN = 1 | REQ-FUNC-009 |
 
 ### 1.4 Real-world applications of the features
 
@@ -82,10 +84,12 @@ The design goals are low latency and clean timing: the TL-UL request is launched
 |---|---|---|---|---|---|---|
 | FEAT-001 | A legacy APB master such as a DMA or a debug module that writes registers of TL-UL peripherals (UART, GPIO, timer) of an OpenTitan-style SoC | A full 32-bit APB write becomes one TL-UL PutFullData request | 32-bit write, 1 request per write | A configuration write is lost and the peripheral stays in the reset mode | REQ-FUNC-002 | User confirmed 2026-11-02 (ASM-006) |
 | FEAT-002 | Polling of a TL-UL status register by the same APB master | An APB read becomes a TL-UL Get and the data returns on PRDATA | 32-bit read, latency below 8 cycles | The master reads a stale status and times the next step wrongly | REQ-FUNC-003 | User confirmed 2026-11-02 (ASM-006) |
-| FEAT-003 | A register initialization sequence of 200 writes at start-up | The TL-UL request leaves from flip-flops in the cycle after the APB setup, so the access takes fewer cycles | 2 cycles per APB transfer instead of 3 | The start-up takes 50 percent longer | REQ-FUNC-001, REQ-PERF-001 | User confirmed 2026-11-02 (ASM-006) |
+| FEAT-003 | A register initialization sequence of 200 writes at start-up | The TL-UL request leaves from flip-flops in the cycle after the APB setup, so the access takes fewer cycles | 4 cycles per APB transfer with a prompt device instead of 5 | The start-up takes 25 percent longer | REQ-FUNC-001, REQ-PERF-001 | User confirmed 2026-11-02 (ASM-006) |
 | FEAT-004 | A secure element where a partial write to a register must be refused and not half executed | A write with a partial strobe or a misaligned address is answered with an error without a TL-UL request | Strobe other than 4'b1111 or address bits [1:0] not 0 give PSLVERR | A partial write changes bytes the software did not intend to change | REQ-ERR-001, REQ-ERR-002 | User confirmed 2026-11-02 (ASM-006) |
 | FEAT-005 | A fault-tolerant controller that has to see an error answer of a peripheral | The TL-UL response is checked and an error is mapped to PSLVERR | 1 PSLVERR per error response, 1 check per response | A failed access is reported to the software as good | REQ-ERR-003 to REQ-ERR-005 | User confirmed 2026-11-02 (ASM-006) |
-| FEAT-006 | A DMA that writes a long list of registers, one transfer after another with PSEL held | Transfers follow each other without an idle cycle | 1 transfer every 2 cycles at best, 0 idle cycles between transfers | The throughput is 33 percent lower than the bus allows | REQ-FUNC-008, REQ-PERF-004 | User confirmed 2026-11-02 (ASM-006) |
+| FEAT-006 | A DMA that writes a long list of registers, one transfer after another with PSEL held | Transfers follow each other without an idle cycle | 1 transfer every 4 cycles with a prompt device, every 3 cycles with a same-cycle response; 0 idle cycles between transfers | One idle cycle per transfer lowers the throughput with a prompt device by 20 percent | REQ-FUNC-008, REQ-PERF-004 | User confirmed 2026-11-02 (ASM-006) |
+| FEAT-007 | An APB port that a debug module and a CPU in user mode share, in front of system registers | Unprivileged or non-secure accesses are refused before they reach the TL-UL fabric, and the check can be switched off for bring-up | 1 control bit in an external register; effective 2 clock edges after it changes | User code changes a system register, because the TL-UL side cannot see PPROT | REQ-ERR-006 | Requested by the user 2026-12-26 (DEC-018) |
+| FEAT-008 | An OpenTitan-type SoC whose devices check the bus integrity | Every request carries the right cmd_intg and data_intg | 7 + 7 check bits, 23-bit a_user | Every access is answered with d_error | REQ-FUNC-009 | Requested by the user 2026-12-26 (DEC-017) |
 
 ## 2. Normative references and precedence
 
@@ -93,12 +97,13 @@ The design goals are low latency and clean timing: the TL-UL request is launched
 
 | Ref ID | Document and revision | Applicable clauses | Authority / notes |
 |---|---|---|---|
-| REF-001 | Arm AMBA APB Protocol Specification, IHI 0024 Issue D (ID041221), APB4 signal set (`../../../VLSIT_CODEX_CLAUDE_SKILLS/.claude/skills/vlsit-asic-ip-microspec/reference/md_doc/vlsit_apb_amba_apb_ihi0024d.md`; licensed, local copy only, not redistributed) | Chapter 2 signals; 3.1 write transfers; 3.2 write strobes; 3.3 read transfers; 3.4 error response; 4.1 operating states; Appendix A signal validity | Protocol authority for APB4. Issue D covers APB2 to APB5; only the Issue C (APB4) signals PPROT and PSTRB are used |
-| REF-002 | OpenTitan TL-UL bus specification, lowRISC/opentitan commit ee5f4a1 (`../../../VLSIT_CODEX_CLAUDE_SKILLS/.claude/skills/vlsit-asic-ip-microspec/reference/md_doc/vlsit_tilelink_ul_opentitan_tlul.md`) | Signals; usage of source, opcode, size and mask; explicit error cases; timing diagrams | Protocol authority for the TL-UL profile |
+| REF-001 | Arm AMBA APB Protocol Specification, IHI 0024 Issue D (ID041221), APB4 signal set ([IHI 0024 Issue D](https://developer.arm.com/documentation/ihi0024/d/); licensed by Arm, not redistributed) | Chapter 2 signals; 3.1 write transfers; 3.2 write strobes; 3.3 read transfers; 3.4 error response; 4.1 operating states; Appendix A signal validity | Protocol authority for APB4. Issue D covers APB2 to APB5; only the Issue C (APB4) signals PPROT and PSTRB are used |
+| REF-002 | OpenTitan TL-UL bus specification, lowRISC/opentitan commit ee5f4a1 ([README.md](https://github.com/lowRISC/opentitan/blob/ee5f4a1/hw/ip/tlul/README.md)) | Signals; usage of source, opcode, size and mask; explicit error cases; timing diagrams | Protocol authority for the TL-UL profile |
 | REF-003 | VLSIT RTL Design Rules v2, VLSIT_RTL_Design_Rule.md | All applicable rules | Mandatory RTL coding, hierarchy, reset, CDC and naming baseline |
 | REF-004 | IEEE 1800-2017 SystemVerilog | Synthesizable subset | Subject to REF-003 and the selected frontend |
-| REF-005 | OpenTitan TL-UL protocol checker, lowRISC/opentitan commit f6298b3 (`../../../VLSIT_CODEX_CLAUDE_SKILLS/.claude/skills/vlsit-asic-ip-microspec/reference/md_doc/vlsit_tilelink_ul_protocol_checker.md`) | Channel A and channel D checks | Source of the protocol assertions of section 15 |
+| REF-005 | OpenTitan TL-UL protocol checker, lowRISC/opentitan commit f6298b3 ([TlulProtocolChecker.md](https://github.com/lowRISC/opentitan/blob/f6298b3/hw/ip/tlul/doc/TlulProtocolChecker.md)) | Channel A and channel D checks | Source of the protocol assertions of section 15 |
 | REF-006 | SiFive TileLink Specification 1.7.1 | Sections 4.6, 5.4, 6.2 | Base protocol of REF-002; not downloaded, see OI-003 |
+| REF-007 | OpenTitan TL-UL package and integrity encoders, lowRISC/opentitan commit 33741b2 ([tlul_pkg.sv](https://github.com/lowRISC/opentitan/blob/33741b2936d0e9f2f9b5394cabd9daf6dc861fe0/hw/ip/tlul/rtl/tlul_pkg.sv), `tlul_cmd_intg_gen.sv` in the same folder, and `prim_secded_inv_39_32_enc.sv` and `prim_secded_inv_64_57_enc.sv` in `hw/ip/prim/rtl`) | tl_a_user_t, tl_h2d_cmd_intg_t, the two parity matrices | Authority for the a_user layout and the integrity codes (REQ-FUNC-009) |
 
 ### 2.2 Source-of-truth and conflict handling
 
@@ -115,8 +120,8 @@ The design goals are low latency and clean timing: the TL-UL request is launched
 
 | Standard | Revision / profile | Role implemented | Options | Deviations |
 |---|---|---|---|---|
-| AMBA APB | APB4 (REF-001 Issue D; PPROT, PSTRB, PSLVERR; no PWAKEUP, no user or parity signals) | Completer (subordinate) | Wait states through PREADY | PPROT is accepted and ignored (DEC-007). PSTRB other than 4'b1111 on a write is rejected with PSLVERR (DEC-001). Misaligned PADDR is rejected with PSLVERR (REF-001 chapter 2 leaves it UNPREDICTABLE) |
-| TileLink Uncached Lightweight (OpenTitan profile) | REF-002, 32-bit data, a_size = 2 only, no bursts | Host (manager) | a_user driven to zero, no integrity (DEC-004) | d_param, d_size, d_sink and d_user are present as ports but unused (DEC-006) |
+| AMBA APB | APB4 (REF-001 Issue D; PPROT, PSTRB, PSLVERR; no PWAKEUP, no user or parity signals) | Completer (subordinate) | Wait states through PREADY | PPROT[1:0] is used only by the optional filter; PPROT[2] is ignored (DEC-018). PSTRB other than 4'b1111 on a write is rejected with PSLVERR (DEC-001). Misaligned PADDR is rejected with PSLVERR (REF-001 chapter 2 leaves it UNPREDICTABLE) |
+| TileLink Uncached Lightweight (OpenTitan profile) | REF-002, 32-bit data, a_size = 2 only, no bursts | Host (manager) | a_user is zero, or carries the OpenTitan integrity when PARA_INTG_EN = 1 (DEC-017) | (1) A response with the right d_source and a wrong d_opcode ends the transfer with PSLVERR, while REF-002 says that a host discards it: the bridge has no timeout, so discarding it would hang the APB bus (DEC-008). (2) d_size is not compared with a_size and d_param is not checked, although REF-005 lists both rules (DEC-006). (3) The response integrity in d_user is not checked (DEC-017). (4) d_sink is unused (DEC-006) |
 
 ## 3. Requirements and traceability
 
@@ -130,11 +135,12 @@ The design goals are low latency and clean timing: the TL-UL request is launched
 | REQ-FUNC-006 | The bridge shall return the TL-UL d_data on o_apb_prdata for a read that completes without error and shall drive o_apb_prdata to 0 for a write completion and for every error completion. | REF-001 3.3, 3.4; DEC-009 | All | Simulation: TEST-002, TEST-006, TEST-007 |
 | REQ-FUNC-007 | The bridge shall discard a TL-UL response that arrives when no request has been accepted (orphan response) without any effect on the APB side. | REF-002 explicit error cases (orphaned responses discarded on the host side) | All | Simulation: TEST-010; assertion SVA-009 |
 | REQ-FUNC-008 | The bridge shall detect the Setup phase of a transfer from the levels i_apb_psel = 1 and i_apb_penable = 0 (not from an edge of i_apb_psel), and shall accept a new transfer whose Setup phase is in the cycle immediately after the PREADY cycle of the previous transfer, both when i_apb_psel stays 1 and only i_apb_penable changes level, and when i_apb_psel returns to 0 for one or more cycles in between. Every combination of read, write and error transfers shall be supported back to back. | REF-001 3.1, 4.1 and Figure 4-1 (the bus moves directly from ACCESS to SETUP when another transfer follows) | All | Simulation: TEST-019; assertion SVA-010 |
-| REQ-IF-001 | The bridge shall expose exactly the APB4 Completer signals listed in section 6.2 and no other APB signal. | REF-001 chapter 2; REF-003 PRT-01, PRT-03 | All | Lint and port-list review: TEST-016 |
+| REQ-FUNC-009 | When PARA_INTG_EN = 1, the bridge shall drive o_tlul_a_user = {zeros, instr_type, cmd_intg, data_intg} on every request, with instr_type = 4'h9 (MuBi4False, data access) in bits [17:14], cmd_intg in bits [13:7] and data_intg in bits [6:0], calculated as in section 9.1. The integrity shall add no cycle to a transfer. | REF-007; DEC-017 | PARA_INTG_EN = 1 | Simulation: TEST-021; assertion SVA-013 |
+| REQ-IF-001 | The bridge shall expose exactly the APB4 Completer signals listed in section 6.2 and no other APB signal. The only port outside the two buses, the clock and the reset is i_ctrl_pprot_filter_en. | REF-001 chapter 2; REF-003 PRT-01, PRT-03 | All | Lint and port-list review: TEST-016 |
 | REQ-IF-002 | The bridge shall expose exactly the TL-UL host signals listed in section 6.2 (the full OpenTitan signal set; d_param, d_size, d_sink and d_user are unused, DEC-006) and no other. | REF-002 signals; DEC-006 | All | Lint and port-list review: TEST-016 |
 | REQ-IF-003 | Every output port that changes value during operation shall be driven directly by the Q pin of a flip-flop, with no combinational logic between the flip-flop and the port. Outputs that never change after reset are constant tie-offs (DEC-005). | Product requirement; DEC-005 | All | Structural check of the RTL and the synthesized netlist: TEST-017 |
 | REQ-IF-004 | The bridge shall assert o_apb_pready for exactly one cycle per transfer, and only in an Access cycle (i_apb_psel = 1 and i_apb_penable = 1). o_apb_pslverr shall be 1 only while o_apb_pready is 1. | REF-001 3.1, 3.4 | All | Assertion SVA-001; APB protocol checker |
-| REQ-IF-005 | The bridge shall drive o_tlul_a_param = 3'b000, o_tlul_a_size = 2'b10, o_tlul_a_mask = 4'b1111, o_tlul_a_source = PARA_SRC_ID and o_tlul_a_user = '0 (all bits zero) on every request. | REF-002; DEC-004 | All | Assertion SVA-005 |
+| REQ-IF-005 | The bridge shall drive o_tlul_a_param = 3'b000, o_tlul_a_size = 2'b10, o_tlul_a_mask = 4'b1111, and o_tlul_a_source = PARA_SRC_ID on every request. When PARA_INTG_EN = 0 it shall drive o_tlul_a_user = '0 (all bits zero). | REF-002; DEC-017 | All | Assertion SVA-005 |
 | REQ-IF-006 | The bridge shall drive o_tlul_d_ready low in reset and high from the first clock edge after reset release, and shall keep it high. | DEC-010 | All | Simulation: TEST-001; assertion SVA-006 |
 | REQ-IF-007 | The APB-facing logic and the TL-UL-facing logic shall be in two separate modules that are connected only through the internal interface of section 5.1. | Product requirement | All | Design review and hierarchy check: TEST-017 |
 | REQ-ERR-001 | When a write has PSTRB other than 4'b1111, the bridge shall issue no TL-UL request and shall complete the transfer with PREADY = 1 and PSLVERR = 1 in the first Access cycle. | DEC-001; REF-001 3.4 | All | Simulation: TEST-004 |
@@ -142,17 +148,19 @@ The design goals are low latency and clean timing: the TL-UL request is launched
 | REQ-ERR-003 | When the TL-UL response with d_source equal to PARA_SRC_ID has d_error = 1, the bridge shall complete the APB transfer with PSLVERR = 1. | REF-002 explicit error cases | All | Simulation: TEST-007 |
 | REQ-ERR-004 | When the TL-UL response with d_source equal to PARA_SRC_ID has a d_opcode other than AccessAckData (3'b001) for a read, or other than AccessAck (3'b000) for a write, the bridge shall complete the APB transfer with PSLVERR = 1. | REF-005 respOpcode; DEC-008 | All | Simulation: TEST-008 |
 | REQ-ERR-005 | When a TL-UL response has d_source different from PARA_SRC_ID, the bridge shall discard it without any effect on the APB side, whatever its d_error and d_opcode are, and shall keep waiting for the response of the outstanding request. | REF-002 explicit error cases (orphaned responses discarded on the host side); REF-005 respMustHaveReq; DEC-008 | All | Simulation: TEST-008 |
-| REQ-CLK-001 | The bridge shall operate in one clock domain, i_clk_core, for both interfaces and shall contain no clock-domain crossing. | Section 7 | All | CDC analysis: TEST-016 |
+| REQ-ERR-006 | When the synchronized level of i_ctrl_pprot_filter_en is 1 in the Setup phase, the bridge shall reject an access with PPROT[0] = 0 (unprivileged) if PARA_PPROT_CHK[0] = 1, and an access with PPROT[1] = 1 (non-secure) if PARA_PPROT_CHK[1] = 1: it shall issue no TL-UL request and shall complete the transfer with PREADY = 1 and PSLVERR = 1 in the first Access cycle. When the level is 0, PPROT shall have no effect. PPROT[2] shall never have an effect. | DEC-018; REF-001 3.4 | All | Simulation: TEST-020; assertion SVA-014 |
+| REQ-CLK-001 | The bridge shall operate in one clock domain, i_clk_core, for both interfaces. The only signal that crosses into it shall be i_ctrl_pprot_filter_en (REQ-CLK-002). | Section 7 | All | CDC check: TEST-016 |
+| REQ-CLK-002 | The bridge shall treat i_ctrl_pprot_filter_en as asynchronous and shall use it only after a 2-FF synchronizer that is reset to 0 (filter off). A stable change shall take effect after two rising edges of i_clk_core. | DEC-018; REF-003 CLK-02 | All | CDC check: TEST-016; simulation: TEST-020 |
 | REQ-RESET-001 | The bridge shall use the active-low reset i_rst_n_core with asynchronous assertion and shall drive o_tlul_a_valid, o_tlul_d_ready, o_apb_pready, o_apb_prdata, o_apb_pslverr, o_tlul_a_opcode, o_tlul_a_address and o_tlul_a_data to 0 while the reset is asserted. | REF-003 RST-01; DEC-010, DEC-013 | All | Reset test: TEST-001 |
 | REQ-RESET-002 | The bridge shall abandon any transfer in progress when the reset is asserted and shall send no APB completion for it after reset release. | Section 7.3 | All | Simulation: TEST-012 |
 | REQ-PARAM-001 | The bridge shall accept only the parameter values listed in section 8; an illegal value shall be reported at elaboration of the verification source set. | Section 8 | All | Elaboration check: TEST-014 |
 | REQ-PERF-001 | When the TL-UL device accepts the request in the first cycle and returns the response in the following cycle, the APB Access phase shall last 3 cycles (2 wait states). | Section 10.3; DEC-002 | All | Simulation: TEST-002, TEST-006 |
 | REQ-PERF-002 | When the device returns the response in the cycle in which it accepts the request, the APB Access phase shall last 2 cycles (1 wait state). | Section 10.3; REF-005 (response in the acceptance cycle allowed) | All | Simulation: TEST-011 |
-| REQ-PERF-003 | A local error completion (REQ-ERR-001, REQ-ERR-002) shall last 1 Access cycle (no wait state), and a new Setup phase shall be accepted in the cycle after PREADY. | Section 10.3, 10.4 | All | Simulation: TEST-004, TEST-005, TEST-013 |
+| REQ-PERF-003 | A local error completion (REQ-ERR-001, REQ-ERR-002, REQ-ERR-006) shall last 1 Access cycle (no wait state), and a new Setup phase shall be accepted in the cycle after PREADY. | Section 10.3, 10.4 | All | Simulation: TEST-004, TEST-005, TEST-013 |
 | REQ-PERF-004 | With i_apb_psel held high, back-to-back transfers shall run at the same minimum Setup-to-Setup interval as with a gap: 4 cycles with a prompt device, 3 cycles with a same-cycle response and 2 cycles after a local error, with no idle cycle added by the bridge. | Section 10.4; REQ-FUNC-008 | All | Simulation: TEST-019 |
 | REQ-RTL-001 | The RTL shall comply with REF-003 and shall use the hierarchy of section 14.2. | REF-003 | All | Lint and review: TEST-016 |
 | REQ-VER-001 | An APB protocol checker and the TL-UL protocol checker of REF-005 shall be bound to the ports in every simulation. | REF-001, REF-005 | All | Simulation log review: TEST-015 |
-| REQ-DFT-001 | The RTL shall be scan-insertable: no latch, no combinational loop, no internal tri-state, no clock gating and no gated or derived clock. | REF-003 section 11 | All | Lint and scan rule check: TEST-018 |
+| REQ-DFT-001 | The RTL shall be scan-insertable: no latch, no combinational loop, no internal tri-state, no clock gating and no gated or derived clock. | REF-003 section 11 | All | Structural check: TEST-018 |
 
 Suggested ID areas: FUNC, IF, ERR, CLK, RESET, PARAM, PERF, RTL, VER, DFT.
 
@@ -160,9 +168,10 @@ Suggested ID areas: FUNC, IF, ERR, CLK, RESET, PARAM, PERF, RTL, VER, DFT.
 
 | Configuration ID | Enabled features | Disabled features | Interfaces / widths | Intended use | Verification target |
 |---|---|---|---|---|---|
-| CFG-BASE | FEAT-001 to FEAT-005 | None | APB4 32-bit data, TL-UL 32-bit data, PARA_ADDR_W = 32, PARA_SRC_W = 8 | Default delivery | All tests |
-| CFG-NARROW | FEAT-001 to FEAT-005 | None | PARA_ADDR_W = 16, PARA_SRC_W = 1, PARA_SRC_ID = 1 | Small address space and non-zero source ID | TEST-014, TEST-002, TEST-008 |
-| CFG-WIDE | FEAT-001 to FEAT-005 | None | PARA_SRC_ID = 90, PARA_A_USER_W = 16, PARA_D_SINK_W = 4, PARA_D_USER_W = 32 | Wide user and sink ports | TEST-003, TEST-008, TEST-010 |
+| CFG-BASE | FEAT-001 to FEAT-007 | FEAT-008 | APB4 32-bit data, TL-UL 32-bit data, PARA_ADDR_W = 32, PARA_SRC_W = 8 | Default delivery | All tests |
+| CFG-NARROW | FEAT-001 to FEAT-007 | FEAT-008 | PARA_ADDR_W = 16, PARA_SRC_W = 1, PARA_SRC_ID = 1, PARA_PPROT_CHK = 1 | Small address space, non-zero source ID, filter for unprivileged accesses only | All tests |
+| CFG-WIDE | FEAT-001 to FEAT-007 | FEAT-008 | PARA_SRC_ID = 90, PARA_A_USER_W = 16, PARA_D_SINK_W = 4, PARA_D_USER_W = 32, PARA_PPROT_CHK = 2 | Wide user and sink ports, filter for non-secure accesses only | All tests |
+| CFG-INTG | FEAT-001 to FEAT-008 | None | PARA_INTG_EN = 1, PARA_A_USER_W = 23, PARA_D_USER_W = 14 | OpenTitan fabric whose devices check the integrity | All tests |
 
 The data width is fixed at 32 bits; there is no data-width parameter (DEC-011). Values of PARA_ADDR_W outside 16 to 32 are illegal (section 8).
 
@@ -170,16 +179,18 @@ The data width is fixed at 32 bits; there is no data-width parameter (DEC-011). 
 
 ### 5.1 Overview and block responsibilities
 
-The bridge has two modules below a structural top. The APB-facing module `m_apb_if` owns everything that depends on APB signals. The TL-UL-facing module `m_tlul_if` owns everything that depends on TL-UL signals. They exchange one request bundle and one response bundle through internal wires, so neither module reads a port of the other bus.
+The bridge has two modules below a structural top. The APB-facing module `m_apb_if` owns everything that depends on APB signals. The TL-UL-facing module `m_tlul_if` owns everything that depends on TL-UL signals. They exchange one request bundle and one response bundle through internal wires, so neither module reads a port of the other bus. Two small modules complete the design: `m_ctrl_sync` holds the synchronizer cell of the filter control, and `m_tlul_intg_gen`, inside `m_tlul_if` and only when PARA_INTG_EN = 1, calculates the integrity check bits.
 
 | Block | Responsibility | Inputs / outputs | Clock/reset domain | State or storage |
 |---|---|---|---|---|
-| Setup detect and legality check (in `m_apb_if`) | Detects Setup phase, checks PSTRB and PADDR[1:0], raises launch or local error | APB request to w_req_launch, w_req_wr, w_req_addr, w_req_wdata, local error | CLK-CORE / RST-CORE | None (combinational) |
+| Setup detect and legality check (in `m_apb_if`) | Detects Setup phase, checks PSTRB, PADDR[1:0] and, with the filter on, PPROT[1:0]; raises launch or local error | APB request to w_req_launch, w_req_wr, w_req_addr, w_req_wdata, local error | CLK-CORE / RST-CORE | None (combinational) |
 | APB FSM and response flops (in `m_apb_if`) | Sequences IDLE, BUSY, DONE; drives o_apb_pready, o_apb_prdata, o_apb_pslverr | w_resp_valid, w_resp_err, w_resp_rdata to APB completion | CLK-CORE / RST-CORE | reg_fsm_apb_current_state, reg_pready, reg_pslverr, reg_prdata |
 | A-channel flops and TL-UL FSM (in `m_tlul_if`) | Loads the request at the Setup edge, holds it until accepted, tracks the outstanding request | w_req_* to TL-UL channel A | CLK-CORE / RST-CORE | reg_fsm_tlul_current_state, reg_a_valid, reg_a_rd, reg_a_addr, reg_a_data, reg_d_ready |
 | D-channel checker (in `m_tlul_if`) | Detects a valid response, checks d_error, d_opcode, d_source, forms read data | TL-UL channel D to w_resp_* | CLK-CORE / RST-CORE | None (combinational) |
+| Control synchronizer (`m_ctrl_sync`) | Synchronizes i_ctrl_pprot_filter_en | i_ctrl_pprot_filter_en to w_pprot_filter_en | CLK-CORE / RST-CORE | Two flip-flops of the library cell |
+| Integrity generator (`m_tlul_intg_gen`, PARA_INTG_EN = 1) | Calculates cmd_intg and data_intg from the request of the Setup cycle | w_req_* to the integrity flops of `m_tlul_if` | CLK-CORE / RST-CORE | None (combinational); reg_cmd_intg and reg_data_intg are in `m_tlul_if` |
 
-Internal interface between the two modules (all wires, no register crosses the boundary):
+Internal interface between the modules (all wires, no register crosses the boundary):
 
 | Wire | Direction | Width | Meaning |
 |---|---|---|---|
@@ -190,12 +201,13 @@ Internal interface between the two modules (all wires, no register crosses the b
 | w_resp_valid | m_tlul_if to m_apb_if | 1 | A response with d_source = PARA_SRC_ID for the outstanding request is accepted this cycle |
 | w_resp_err | m_tlul_if to m_apb_if | 1 | The response has an error (d_error or wrong opcode) |
 | w_resp_rdata | m_tlul_if to m_apb_if | 32 | Read data, already forced to 0 for writes and for errors |
+| w_pprot_filter_en | m_ctrl_sync to m_apb_if | 1 | Synchronized filter level |
 
 ### 5.2 Block diagram
 
 ![Block diagram of m_apb_tlul_bridge](figures/block_diagram.svg)
 
-*Figure 5-1. Source: `figures/block_diagram.json`, generated as TikZ (`figures/block_diagram.tex`) by `scripts/vlsit_block_diagram.py`.*
+*Figure 5-1. Source: `figures/block_diagram.json`, generated as TikZ (`figures/block_diagram.tex`) by `scripts/vlsit_block_diagram.py`. The figure shows version 0.1; the control synchronizer and the integrity generator are described in the table above.*
 
 ### 5.3 Transaction and dataflow
 
@@ -237,11 +249,12 @@ Port names follow REF-003 PRT-01: `i_` or `o_`, then the protocol tag, then the 
 |---|---|---|---|---|---|---|---|---|
 | i_clk_core | Input | 1 | Clock for both interfaces | CLK-CORE | Clock | Not applicable (clock) | Rising edge | All |
 | i_rst_n_core | Input | 1 | Active-low reset | RST-CORE | Reset (asynchronous assertion, level) | Not applicable (reset) | Asynchronous assertion, synchronous release by the SoC | All |
+| i_ctrl_pprot_filter_en | Input | 1 | 1 = filter PPROT, 0 = ignore PPROT; from an external control register | Asynchronous to CLK-CORE | Level (hold for at least 3 cycles of i_clk_core) | Not used in reset (the synchronizer is 0) | 2-FF synchronizer; used in the Setup phase | All |
 | i_apb_psel | Input | 1 | APB select | CLK-CORE | Level (high for the whole transfer) | Not used in reset | Sampled every cycle on the APB-idle state | All |
 | i_apb_penable | Input | 1 | APB enable (Access phase) | CLK-CORE | Level (high during the Access phase) | Not used in reset | Sampled with PSEL | All |
 | i_apb_pwrite | Input | 1 | 1 = write | CLK-CORE | Data (valid with i_apb_psel) | Not used in reset | Captured at the Setup edge | All |
 | i_apb_paddr | Input | PARA_ADDR_W | Byte address | CLK-CORE | Data (valid with i_apb_psel) | Not used in reset | Captured at the Setup edge; bits [1:0] must be 0 | All |
-| i_apb_pprot | Input | 3 | Protection type | CLK-CORE | Data (ignored) | Not used | Ignored (DEC-007) | All |
+| i_apb_pprot | Input | 3 | Protection type: bit 0 privileged, bit 1 non-secure, bit 2 instruction | CLK-CORE | Data (valid with i_apb_psel) | Not used in reset | Bits [1:0] checked at the Setup edge when the filter is on (REQ-ERR-006); bit 2 ignored | All |
 | i_apb_pstrb | Input | 4 | Write strobes | CLK-CORE | Data (valid with i_apb_psel) | Not used in reset | Checked at the Setup edge; must be 4'b1111 for a write | All |
 | i_apb_pwdata | Input | 32 | Write data | CLK-CORE | Data (valid with i_apb_psel) | Not used in reset | Captured at the Setup edge | All |
 | o_apb_pready | Output (flop) | 1 | Transfer ready | CLK-CORE | Pulse (1 cycle per transfer) | 0 | High for one cycle per transfer | All |
@@ -256,7 +269,7 @@ Port names follow REF-003 PRT-01: `i_` or `o_`, then the protocol tag, then the 
 | o_tlul_a_address | Output | PARA_ADDR_W | Request address: bits [PARA_ADDR_W-1:2] from flops, bits [1:0] constant 0 | CLK-CORE | Data (valid with o_tlul_a_valid) | 0 | Stable while valid | All |
 | o_tlul_a_mask | Output (constant) | 4 | Byte lanes, always 4'b1111 | CLK-CORE | Static (constant 4'b1111) | 4'b1111 | Constant | All |
 | o_tlul_a_data | Output (flop) | 32 | Write data (copy of PWDATA; unused by the device on Get) | CLK-CORE | Data (valid with o_tlul_a_valid) | 0 | Stable while valid | All |
-| o_tlul_a_user | Output (constant) | PARA_A_USER_W | A-channel user bits, always '0 (DEC-004) | CLK-CORE | Static (constant 0) | '0 | Constant | All |
+| o_tlul_a_user | Output (constant, or flop for the 14 check bits) | PARA_A_USER_W | PARA_INTG_EN = 0: always '0. PARA_INTG_EN = 1: {zeros, instr_type, cmd_intg, data_intg} (section 9.1) | CLK-CORE | Static, or data (valid with o_tlul_a_valid) | PARA_INTG_EN = 0: 0. PARA_INTG_EN = 1: instr_type 4'h9, check bits 0 | Stable while valid | All |
 | i_tlul_d_valid | Input | 1 | Response valid | CLK-CORE | Level (handshake with o_tlul_d_ready) | Not used in reset | Sampled while o_tlul_d_ready is high | All |
 | o_tlul_d_ready | Output (flop) | 1 | Response accepted | CLK-CORE | Level (0 in reset, then constant 1) | 0 in reset, then 1 (DEC-010) | Constant 1 after the first clock edge following reset release | All |
 | i_tlul_d_opcode | Input | 3 | Response opcode (3'b000 AccessAck, 3'b001 AccessAckData) | CLK-CORE | Data (valid with i_tlul_d_valid) | Not used in reset | Checked with a valid response | All |
@@ -268,13 +281,13 @@ Port names follow REF-003 PRT-01: `i_` or `o_`, then the protocol tag, then the 
 | i_tlul_d_sink | Input | PARA_D_SINK_W | Response sink identifier | CLK-CORE | Data (ignored) | Not used in reset | Unused (DEC-006) | All |
 | i_tlul_d_user | Input | PARA_D_USER_W | Response user bits | CLK-CORE | Data (ignored) | Not used in reset | Unused (DEC-006) | All |
 
-Signal types: a level is held until it is acknowledged or changed; the only pulse is o_apb_pready, one cycle per transfer, which the APB requester samples in that cycle; data signals are qualified by the signal named in their type; static signals never change after reset. All signals are in the clock domain CLK-CORE except i_rst_n_core, whose release is synchronized by the SoC. Test and interrupt ports: none. See section 16 for DFT. The inputs i_tlul_d_param, i_tlul_d_size, i_tlul_d_sink and i_tlul_d_user and the APB input i_apb_pprot are unused; they need a lint waiver (section 14.3).
+Signal types: a level is held until it is acknowledged or changed; the only pulse is o_apb_pready, one cycle per transfer, which the APB requester samples in that cycle; data signals are qualified by the signal named in their type; static signals never change after reset. All signals are in the clock domain CLK-CORE except i_rst_n_core, whose release is synchronized by the SoC, and i_ctrl_pprot_filter_en, which the bridge synchronizes. Test and interrupt ports: none. See section 16 for DFT. The inputs i_tlul_d_param, i_tlul_d_size, i_tlul_d_sink and i_tlul_d_user and the bit i_apb_pprot[2] are unused; the top joins them in the net w_unused, so lint is clean without a waiver (section 14.3).
 
 ### 6.3 Protocol behavior
 
 **APB4 (IF-001, REF-001).** The Completer is single-transfer. The Setup phase lasts one cycle (PSEL = 1, PENABLE = 0); the Access phase starts in the next cycle and lasts until PREADY is high (REF-001 4.1). The signals PADDR, PWRITE, PWDATA and PSTRB stay unchanged from Setup until PREADY (REF-001 3.1, 4.1), which lets the bridge capture them once, at the Setup edge. PSLVERR is only valid in the last cycle of the transfer (REF-001 3.4), and the bridge asserts it only together with PREADY. PSTRB is LOW on reads (REF-001 3.2) and is ignored by the bridge on reads. Back-to-back transfers with i_apb_psel held high are supported (REQ-FUNC-008, section 5.3).
 
-**TL-UL (IF-002, REF-002).** The bridge issues one request at a time. The request is stable until accepted. The bridge accepts a response at any time; a response that does not belong to an accepted request is discarded (REQ-FUNC-007), as the OpenTitan hosts do (REF-002, explicit error cases). A response in the same cycle as the request acceptance is allowed by REF-005 and is supported.
+**TL-UL (IF-002, REF-002).** The bridge issues one request at a time. The request is stable until accepted. The bridge accepts a response at any time; a response that does not belong to an accepted request is discarded (REQ-FUNC-007, REQ-ERR-005), as the OpenTitan hosts do (REF-002, explicit error cases). Unlike those hosts, the bridge does not discard a response with a wrong d_opcode but ends the transfer with PSLVERR (section 2.3). A response in the same cycle as the request acceptance is allowed by REF-005 and is supported.
 
 | Case | Legal behavior | Illegal / unsupported case | IP response | Requirement IDs |
 |---|---|---|---|---|
@@ -282,6 +295,7 @@ Signal types: a level is held until it is acknowledged or changed; the only puls
 | Write, any other PSTRB (including 4'b0000) | None | Not supported (DEC-001) | PREADY = 1 with PSLVERR = 1 in the first Access cycle; no TL-UL request | REQ-ERR-001 |
 | Read, aligned address (any PSTRB value is ignored) | Get, size 2, mask 4'b1111 | None | Data on PRDATA | REQ-FUNC-003 |
 | Read or write, PADDR[1:0] not 2'b00 | None | Not supported | PREADY = 1 with PSLVERR = 1 in the first Access cycle; no TL-UL request | REQ-ERR-002 |
+| Read or write that the PPROT filter rejects | None | Unprivileged or non-secure, as selected by PARA_PPROT_CHK | PREADY = 1 with PSLVERR = 1 in the first Access cycle; no TL-UL request | REQ-ERR-006 |
 | Next Setup phase right after PREADY, i_apb_psel held at 1 | Transfer accepted exactly like the first one | None | Same results; Setup-to-Setup interval as in 10.4 | REQ-FUNC-008, REQ-PERF-004 |
 | TL-UL response with d_error = 1 | None | Error response | PSLVERR = 1, PRDATA = 0 | REQ-ERR-003 |
 | TL-UL response with a wrong d_opcode | None | Protocol error of the device | PSLVERR = 1, PRDATA = 0 | REQ-ERR-004 |
@@ -322,13 +336,16 @@ Signal types: a level is held until it is acknowledged or changed; the only puls
 
 | Crossing ID | From → to | Signals | Structure | Reset handling | Constraints / verification |
 |---|---|---|---|---|---|
-| Not applicable | Not applicable | **Not required (confirmed by user, 2026-10-18):** one clock domain and one reset domain, so no crossing | Not applicable | Not applicable | A CDC tool run reports zero crossings (TEST-016) |
+| Not applicable | Not applicable | **Not required (confirmed by user, 2026-10-18):** the buses use one clock domain and one reset domain, so no bus signal crosses | Not applicable | Not applicable | TEST-016 |
+| CDC-001 | External control register to CLK-CORE | i_ctrl_pprot_filter_en | 2-FF synchronizer, cell VLSIT_CELL_SYNC_2FF_RN in `m_ctrl_sync` | Both flops reset to 0 by i_rst_n_core: the filter is off until the second clock edge after reset release | set_false_path to the first flop (TE-001); one bit, so no coherency question; TEST-016 checks the chain |
+
+**Use of the filter control.** The level is a quasi-static setting. The external register should drive it directly from a flip-flop, because a glitch on the way could be captured. Software should change it while no APB transfer to the bridge is running and then wait for 3 cycles of i_clk_core. A change during traffic is safe for the protocol: each transfer uses the one level of its Setup cycle. Because the synchronizer is 0 after reset, an access in the first two cycles after reset release is not filtered, also when the register already holds 1; the Requester shall not start in these cycles when that matters.
 
 ### 7.3 Reset domains and sequencing
 
 | Reset ID | Port | Polarity / assertion | Sync or async | Scope | Deassertion | Reset value |
 |---|---|---|---|---|---|---|
-| RST-CORE | i_rst_n_core | Active-low | Asynchronous assertion; synchronous release provided by the SoC reset controller (REF-003 RST-02, DEP-002) | All flip-flops | Synchronous to i_clk_core | Both FSMs in ENUM_ST_IDLE; reg_a_valid, reg_d_ready, reg_pready, reg_pslverr, reg_prdata, reg_a_rd, reg_a_addr, reg_a_data = 0 |
+| RST-CORE | i_rst_n_core | Active-low | Asynchronous assertion; synchronous release provided by the SoC reset controller (REF-003 RST-02, DEP-002) | All flip-flops | Synchronous to i_clk_core | Both FSMs in ENUM_ST_IDLE; reg_a_valid, reg_d_ready, reg_pready, reg_pslverr, reg_prdata, reg_a_rd, reg_a_addr, reg_a_data, the synchronizer and (PARA_INTG_EN = 1) reg_cmd_intg and reg_data_intg = 0 |
 
 Every flip-flop has the asynchronous reset (DEC-013): both FSM state registers, reg_a_valid, reg_d_ready, reg_pready, reg_pslverr and reg_prdata, and also the payload registers reg_a_rd, reg_a_addr and reg_a_data. All are reset to 0, so every flop-driven output is defined after reset: o_tlul_a_opcode = 3'b000, o_tlul_a_address = 0 and o_tlul_a_data = 0 while o_tlul_a_valid = 0. reg_d_ready is cleared by reset and its D input is 1, so o_tlul_d_ready becomes 1 at the first clock edge after reset release (DEC-010). A transfer in progress when the reset asserts is abandoned; the SoC resets the APB Requester and the TL-UL device together with the bridge (DEP-002).
 
@@ -366,21 +383,24 @@ parameter logic [31:0] PARA_ADDR_W = 32'd32,
 | PARA_ADDR_W | Address width of both buses | 32 | 16 to 32 | None | Width of i_apb_paddr and o_tlul_a_address |
 | PARA_SRC_W | Width of the TL-UL source identifier | 8 | 1 to 8 | PARA_SRC_ID shall fit in PARA_SRC_W minus the source bits that the fabric adds (see below) | Width of o_tlul_a_source and i_tlul_d_source |
 | PARA_SRC_ID | Constant source identifier of every request | 0 | 0 to 2^(PARA_SRC_W - N) - 1, where N is the number of source bits that the fabric adds; N = 0 without an M:1 socket | Shall fit in PARA_SRC_W - N bits (DEP-003) | Value of o_tlul_a_source and of the expected i_tlul_d_source |
-| PARA_A_USER_W | Width of the a_user bits, which are always driven to zero (width only, ASM-005) | 1 | 1 to 32 | The layout of a_user depends on the integration project (TBD-001); the default is the lowest width because the bits are constant zero | Width of o_tlul_a_user |
+| PARA_A_USER_W | Width of the a_user bits | 1 | 1 to 32; 18 to 32 when PARA_INTG_EN = 1 | OpenTitan uses 23 (5 reserved bits above instr_type). The default is the lowest width because the bits are constant zero without the integrity | Width of o_tlul_a_user |
 | PARA_D_SINK_W | Width of the unused d_sink input (width only) | 1 | 1 to 4 | None | Width of i_tlul_d_sink; no behavior |
 | PARA_D_USER_W | Width of the unused d_user input (width only) | 1 | 1 to 32 | None | Width of i_tlul_d_user; no behavior |
+| PARA_INTG_EN | Generates the OpenTitan bus integrity | 0 | 0 or 1 | 1 needs PARA_A_USER_W of 18 or more | Content of o_tlul_a_user; 14 more flip-flops |
+| PARA_PPROT_CHK | Checks of the PPROT filter: bit 0 = reject unprivileged, bit 1 = reject non-secure | 3 | 1 to 3 | No effect while the filter is off | REQ-ERR-006 |
 
 | Configuration | Parameter overrides | Features/interfaces | Expected hierarchy | Elaboration/lint/synthesis target |
 |---|---|---|---|---|
-| CFG-BASE | Defaults | FEAT-001 to FEAT-005 | m_apb_tlul_bridge with two children | Elaborates and lints clean; synthesizes without memories |
-| CFG-NARROW | PARA_ADDR_W = 16, PARA_SRC_W = 1, PARA_SRC_ID = 1 | Same | Same | Same targets |
-| CFG-WIDE | PARA_SRC_ID = 90, PARA_A_USER_W = 16, PARA_D_SINK_W = 4, PARA_D_USER_W = 32 | Same | Same | Elaborates and simulates; checks the width-only parameters |
+| CFG-BASE | Defaults | FEAT-001 to FEAT-007 | m_apb_tlul_bridge with three children | Elaborates and lints clean; synthesizes without memories |
+| CFG-NARROW | PARA_ADDR_W = 16, PARA_SRC_W = 1, PARA_SRC_ID = 1, PARA_PPROT_CHK = 1 | Same | Same | Same targets |
+| CFG-WIDE | PARA_SRC_ID = 90, PARA_A_USER_W = 16, PARA_D_SINK_W = 4, PARA_D_USER_W = 32, PARA_PPROT_CHK = 2 | Same | Same | Same targets; checks the width-only parameters |
+| CFG-INTG | PARA_INTG_EN = 1, PARA_A_USER_W = 23, PARA_D_USER_W = 14 | FEAT-001 to FEAT-008 | m_tlul_intg_gen below m_tlul_if in addition | Same targets |
 
-The module m_tlul_if also holds three constants that are not parameters and cannot be overridden: LPARA_A_SIZE = 2 (request size code, 4 bytes), LPARA_A_MASK = 4'b1111 (all byte lanes) and LPARA_D_ACK_DATA = 1 (d_opcode of AccessAckData). They only give names to the constant fields of section 6.2.
+The module m_tlul_if also holds four constants that are not parameters and cannot be overridden: LPARA_A_SIZE = 2 (request size code, 4 bytes), LPARA_A_MASK = 4'b1111 (all byte lanes), LPARA_D_ACK_DATA = 1 (d_opcode of AccessAckData) and LPARA_INSTR_DATA = 9 (instr_type of a data access). The parity masks of section 9.1 are constants of m_tlul_intg_gen. They only give names to the constant fields of section 6.2.
 
 **Limit of PARA_SRC_ID behind an M:1 socket.** An M:1 TL-UL socket shifts a_source left, puts its own sub-source bits into the low positions, and shifts zeros into the top of d_source on the way back (REF-002, source ID growth). The upper bits of PARA_SRC_ID are therefore lost. N is the sum of ceil(log2(M)) over all M:1 sockets between the bridge and the device. Example with PARA_SRC_W = 8: behind one 2:1 socket (N = 1) the legal range is 0 to 127; behind one 5:1 socket (N = 3) it is 0 to 31. A value outside the range never matches the returned d_source, so every response is discarded (REQ-ERR-005) and every legal access waits forever (ERR-006). The value 0 is always legal and is recommended, because one outstanding request needs no identifier. The bridge does not know N, so its own parameter check covers only the PARA_SRC_W bits; the integrator shall check the limit (DEP-003).
 
-An illegal parameter value shall be reported at elaboration of the verification source set and shall not be silently clamped. The port list depends on a parameter only through widths.
+An illegal parameter value shall be reported at elaboration of the verification source set and shall not be silently clamped. The check is the module `verification/env/apb_tlul_param_chk.sv`, one error per rule of the table above; the testbench instantiates it, and `verification/env/apb_tlul_bind.sv` attaches it to the bridge in an SoC. The port list depends on a parameter only through widths.
 
 ## 9. Data representation and arithmetic
 
@@ -394,6 +414,19 @@ All hardware data are unsigned 4-state logic vectors. Bit 0 is the least signifi
 | a_mask | 4 | 4'b1111 | None | Other values are never generated (DEC-001) |
 | d_opcode | 3 | 3'b000 AccessAck, 3'b001 AccessAckData | None | Any value other than the expected one gives PSLVERR |
 | Read data | 32 | Unsigned word | Forced to 0 for writes and for every error completion | Not applicable |
+
+### 9.1 Bus integrity in a_user (PARA_INTG_EN = 1)
+
+| Bits of o_tlul_a_user | Field | Value |
+|---|---|---|
+| [PARA_A_USER_W-1:18] | rsvd | 0 |
+| [17:14] | instr_type | 4'h9, MuBi4False: every access is marked as a data access, also when PPROT[2] = 1 |
+| [13:7] | cmd_intg | Check bits of the command word |
+| [6:0] | data_intg | Check bits of o_tlul_a_data, on reads as well |
+
+The command word has 57 bits: {14'b0, instr_type[3:0], address[31:0], a_opcode[2:0], a_mask[3:0]}. With PARA_ADDR_W below 32 the address is extended with zeros; the fabric shall extend o_tlul_a_address in the same way, because a device checks 32 address bits. Check bit n is the parity of the bits that are 1 in mask n, inverted for n = 1, 3 and 5 (REF-007, prim_secded_inv_39_32_enc and prim_secded_inv_64_57_enc). The masks are the constants of `m_tlul_intg_gen`.
+
+The check bits are calculated from the APB inputs of the Setup cycle and loaded into flip-flops together with channel A, so REQ-IF-003 holds and no cycle is added. The bridge does not check the response integrity in d_user (DEC-017); a fabric that needs this check places it at the TL-UL port.
 
 ## 10. Detailed functional behavior
 
@@ -426,7 +459,8 @@ Combinational equations (all inputs go to flip-flop D pins or to the next-state 
 | Name | Definition |
 |---|---|
 | w_setup | state APB = ENUM_ST_IDLE and i_apb_psel = 1 and i_apb_penable = 0 |
-| w_legal | i_apb_paddr[1:0] = 2'b00 and (i_apb_pwrite = 0 or i_apb_pstrb = 4'b1111) |
+| w_legal | i_apb_paddr[1:0] = 2'b00 and (i_apb_pwrite = 0 or i_apb_pstrb = 4'b1111) and not w_prot_err |
+| w_prot_err | w_pprot_filter_en and ((PARA_PPROT_CHK[0] and i_apb_pprot[0] = 0) or (PARA_PPROT_CHK[1] and i_apb_pprot[1] = 1)) |
 | w_req_launch | w_setup and w_legal |
 | w_local_err | w_setup and not w_legal |
 | w_resp_valid (named w_resp_hit inside m_tlul_if) | i_tlul_d_valid and reg_d_ready and (i_tlul_d_source = PARA_SRC_ID) and ((TL-UL state = ENUM_ST_REQ and i_tlul_a_ready) or TL-UL state = ENUM_ST_WAIT) |
@@ -437,7 +471,7 @@ Combinational equations (all inputs go to flip-flop D pins or to the next-state 
 |---|---|---|---|---|
 | OP-001 | APB write, PSTRB = 4'b1111, PADDR[1:0] = 2'b00 | PutFullData, size 2, mask 4'b1111, address = PADDR, data = PWDATA | AccessAck to PREADY, PRDATA = 0, PSLVERR = 0 | 3 Access cycles with a prompt device |
 | OP-002 | APB read, PADDR[1:0] = 2'b00 | Get, size 2, mask 4'b1111, address = PADDR | AccessAckData: PRDATA = d_data, PSLVERR = 0 | 3 Access cycles with a prompt device |
-| OP-003 | APB write with PSTRB other than 4'b1111, or any access with PADDR[1:0] not 2'b00 | No TL-UL request | PREADY = 1 with PSLVERR = 1, PRDATA = 0 | 1 Access cycle |
+| OP-003 | APB write with PSTRB other than 4'b1111, or any access with PADDR[1:0] not 2'b00 or rejected by the PPROT filter | No TL-UL request | PREADY = 1 with PSLVERR = 1, PRDATA = 0 | 1 Access cycle |
 | OP-004 | TL-UL response with d_source = PARA_SRC_ID and d_error = 1 or a wrong d_opcode | Response consumed | PREADY = 1 with PSLVERR = 1, PRDATA = 0 | As OP-001 or OP-002 |
 
 ### 10.3 Cycle-level behavior
@@ -504,8 +538,9 @@ There is no arbitration and no buffer: one request is outstanding. The earliest 
 | ERR-004 | d_opcode not equal to the expected opcode | Same as ERR-003 | None | Same | Same |
 | ERR-005 | d_source not equal to PARA_SRC_ID | None: the response is discarded and the APB transfer goes on waiting | None | The own response of the request completes the transfer. If the device corrupted the d_source of that response, ERR-006 applies | Same |
 | ERR-006 | No response with d_source = PARA_SRC_ID ever arrives | The APB Requester waits (no PREADY) | None | Handled by the SoC watchdog (DEC-003); reset of the bridge, the Requester and the device together recovers (section 7.3) | Reset abandons the transfer |
+| ERR-007 | Access that the PPROT filter rejects (REQ-ERR-006) | Same as ERR-001 | None | The next transfer is independent | Not applicable (no stored error) |
 
-All errors reported to the APB side (ERR-001 to ERR-004) give the same result, PSLVERR = 1 with PRDATA = 0, so no priority between them is needed. A write that gets PSLVERR from the device may or may not have updated the device (REF-001 3.4). The bridge keeps no sticky error flag in the RTL: errors are visible only on PSLVERR. For simulation, the verification source set holds a sticky counter of the error kinds (DEC-009), so the RTL carries no dead logic.
+All errors reported to the APB side (ERR-001 to ERR-004 and ERR-007) give the same result, PSLVERR = 1 with PRDATA = 0, so no priority between them is needed. A write that gets PSLVERR from the device may or may not have updated the device (REF-001 3.4). The bridge keeps no sticky error flag in the RTL: errors are visible only on PSLVERR. For simulation, the verification source set holds a sticky counter of each error kind, the bins of COV-002 (DEC-009), so the RTL carries no dead logic.
 
 ![TL-UL error response mapped to PSLVERR](figures/apb_write_resp_err.svg)
 
@@ -523,11 +558,11 @@ All errors reported to the APB side (ERR-001 to ERR-004) give the same result, P
 | PERF-002 | Access-phase length, same-cycle response | 2 cycles (1 wait state) | Device responds in the acceptance cycle | Simulation TEST-011 | Hard (REQ-PERF-002) |
 | PERF-003 | Access-phase length, local error | 1 cycle (0 wait states) | Illegal strobe or address | Simulation TEST-004, TEST-005 | Hard (REQ-PERF-003) |
 | PERF-004 | Minimum transfer interval | 4 cycles normal, 3 same-cycle response, 2 local error; the same when i_apb_psel is held high | As above | Simulation TEST-013, TEST-019 | Hard |
-| PPA-001 | Maximum frequency | TBD-002 | Library, corner and voltage chosen by the integrator | STA with the delivered SDC | Goal |
-| PPA-002 | Area | TBD-002 (about 105 flip-flops at PARA_ADDR_W = 32: 30 address, 32 write data, 32 read data, 11 control) | Library chosen by the integrator | Cell area report | Goal |
+| PPA-001 | Maximum frequency | TBD-002 | Library, corner and voltage chosen by the integrator | STA with the SDC template of section 17.1 | Goal |
+| PPA-002 | Area | TBD-002 (105 flip-flops at PARA_ADDR_W = 32: 30 address, 32 write data, 32 read data, 9 control, 2 synchronizer; 14 more with PARA_INTG_EN = 1; counted by TEST-017) | Library chosen by the integrator | Cell area report | Goal |
 | PPA-003 | Dynamic and leakage power | TBD-002 | Activity and corner chosen by the integrator | Power analysis | Goal |
 
-No timing closure is claimed from RTL alone. The early-launch choice puts the legality check (PSTRB, PADDR[1:0]) and the Setup detection in front of the enable of about 66 channel-A flip-flops; this is the critical path to watch (section 17.1.2).
+No timing closure is claimed from RTL alone. The early-launch choice puts the legality check (PSTRB, PADDR[1:0], PPROT[1:0]) and the Setup detection in front of the enable of about 66 channel-A flip-flops; this is the critical path to watch (section 17.1.2).
 
 ## 14. RTL implementation contract
 
@@ -539,9 +574,11 @@ The VLSIT RTL Design Rules v2 in VLSIT_RTL_Design_Rule.md (REF-003) are the mand
 
 | Module | Responsibility | Parent / instance | Clock/reset domains | Interface |
 |---|---|---|---|---|
-| m_apb_tlul_bridge | Structural top: ports, parameters, interconnect wires and the two instances only | Top | CLK-CORE / RST-CORE | All ports of section 6.2 |
+| m_apb_tlul_bridge | Structural top: ports, parameters, interconnect wires and the three instances only | Top | CLK-CORE / RST-CORE | All ports of section 6.2 |
 | m_apb_if | All APB-facing logic: Setup detect, legality check, APB FSM, response flops (reg_pready, reg_pslverr, reg_prdata) | m_apb_tlul_bridge / u_apb_if | CLK-CORE / RST-CORE | APB4 Completer ports and the internal wires of section 5.1 |
 | m_tlul_if | All TL-UL-facing logic: channel A flops, TL-UL FSM, reg_d_ready, D-channel check | m_apb_tlul_bridge / u_tlul_if | CLK-CORE / RST-CORE | TL-UL host ports and the internal wires of section 5.1 |
+| m_ctrl_sync | Synchronizer of the filter control; the only module with a library cell, u_dont_touch_sync2ff (VLSIT_CELL_SYNC_2FF_RN; the file in `rtl/` is a model that the library cell replaces) | m_apb_tlul_bridge / u_pprot_sync | CLK-CORE / RST-CORE | One level in, one level out |
+| m_tlul_intg_gen | Combinational integrity generator, only with PARA_INTG_EN = 1 | m_tlul_if / gen_intg.u_intg_gen | None (combinational) | Request fields in, check bits out |
 
 State is owned by `m_apb_if` and `m_tlul_if`. `m_apb_if` has no TL-UL port and `m_tlul_if` has no APB port (REQ-IF-007).
 
@@ -549,42 +586,45 @@ State is owned by `m_apb_if` and `m_tlul_if`. `m_apb_if` has no TL-UL port and `
 
 | Item | Value / source |
 |---|---|
-| Top / source file list | m_apb_tlul_bridge; the three files of section 14.2 |
+| Top / source file list | m_apb_tlul_bridge; `rtl/filelist.f`, the modules of section 14.2 and the synchronizer cell |
 | Frontend version and options | Recorded per run (REF-003 SCP-02) |
-| Parameters/configuration | CFG-BASE and CFG-NARROW |
+| Parameters/configuration | CFG-BASE, CFG-NARROW, CFG-WIDE and CFG-INTG |
 | Libraries/corners | Chosen by the integrator (TBD-002) |
 | Memory flow | Not applicable: no memories |
-| Lint rule configuration | The project lint set with `default_nettype none` checking; waiver for the unused inputs i_apb_pprot, i_tlul_d_param, i_tlul_d_size, i_tlul_d_sink, i_tlul_d_user |
+| Lint rule configuration | The project lint set with `default_nettype none` checking; no waiver. The top joins the unused inputs in the net w_unused, which has no load and disappears in synthesis. The reasons of the remaining rule-check warnings are in `lint/README.md` |
 
 ## 15. Verification specification
 
 ### 15.1 Scope and strategy
 
-Block-level simulation with directed tests and constrained-random traffic (decision of 2026-10-18). The environment has an APB Requester model that drives legal and illegal requests and varies the idle time between transfers, and a TL-UL device model that delays a_ready and d_valid, answers in the acceptance cycle, injects d_error and wrong opcode, sends responses with a foreign source before the real response, and sends orphan responses with a foreign and with the right source. It drives random values on the inputs that the bridge ignores (PPROT, d_param, d_size, d_sink, d_user). The APB protocol checker and the TL-UL protocol checker of REF-005 are bound at the ports. A scoreboard compares each TL-UL request and each APB completion with the APB transfer that caused it. Each run records its seed. Formal proof is not part of this plan (decision of 2026-10-18). The acceptance criterion is that every requirement in section 3 is covered by at least one passing test and that all coverage bins of 15.3 are hit.
+Block-level simulation with directed tests and constrained-random traffic (decision of 2026-10-18). The environment has an APB Requester model that drives legal and illegal requests and varies the idle time between transfers, and a TL-UL device model that delays a_ready and d_valid, answers in the acceptance cycle, injects d_error and wrong opcode, sends responses with a foreign source before the real response, and sends orphan responses with a foreign and with the right source. It drives random values on the inputs that the bridge ignores (PPROT[2], d_param, d_size, d_sink, d_user), and it changes the PPROT filter control at any time between two clock edges. The APB protocol checks and the TL-UL rules of REF-005 are connected at the ports; they are written as clocked checks, because Icarus Verilog runs neither the OpenTitan module tlul_assert nor concurrent assertions. A scoreboard compares each TL-UL request and each APB completion with the APB transfer that caused it. Each run records its seed. Formal proof is not part of this plan (decision of 2026-10-18). The acceptance criterion is that every requirement in section 3 is covered by at least one passing test and that all coverage bins of 15.3 are hit.
 
 ### 15.2 Requirement-based test plan
 
 | Test ID | Requirements | Scenario / stimulus | Expected result | Test type | Configuration |
 |---|---|---|---|---|---|
-| TEST-001 | REQ-RESET-001, REQ-IF-006 | Assert and release reset; observe outputs | All listed outputs 0 in reset (including o_tlul_a_opcode, o_tlul_a_address, o_tlul_a_data); o_tlul_d_ready becomes 1 at the first edge after release | Directed | CFG-BASE |
-| TEST-002 | REQ-FUNC-001, REQ-FUNC-002, REQ-FUNC-006, REQ-PERF-001 | Aligned write with PSTRB = 4'b1111 to a prompt device | PutFullData, size 2, mask 4'b1111, address and data correct; 3 Access cycles; PRDATA = 0 | Directed | CFG-BASE |
-| TEST-003 | REQ-FUNC-002, REQ-FUNC-003 | Random aligned reads and writes with random data | Scoreboard matches every request and completion | Constrained random | CFG-BASE, CFG-NARROW |
-| TEST-004 | REQ-ERR-001, REQ-PERF-003 | Write with each of the 15 PSTRB values other than 4'b1111 | No TL-UL request; PREADY and PSLVERR in the first Access cycle; PRDATA = 0 | Directed | CFG-BASE |
-| TEST-005 | REQ-ERR-002, REQ-PERF-003 | Reads and writes with PADDR[1:0] = 2'b01, 2'b10, 2'b11 | Same as TEST-004 | Directed | CFG-BASE |
-| TEST-006 | REQ-FUNC-001, REQ-FUNC-003, REQ-FUNC-006, REQ-PERF-001 | Read with random data, PSTRB = 4'b0000 and also non-zero (ignored) | Get; PRDATA equals d_data; 3 Access cycles | Directed and random | CFG-BASE |
-| TEST-007 | REQ-ERR-003, REQ-FUNC-006 | Response with d_error = 1 on a read and on a write | PSLVERR = 1; PRDATA = 0 | Directed | CFG-BASE |
-| TEST-008 | REQ-ERR-004, REQ-ERR-005 | Every wrong d_opcode (7 values); and a response with every foreign d_source (2^PARA_SRC_W - 1 values), in the acceptance cycle and while waiting, before the real response (CFG-NARROW uses PARA_SRC_ID = 1) | Wrong d_opcode: PSLVERR = 1, PRDATA = 0. Foreign d_source: no completion; the transfer then completes with the data of its own response and PSLVERR = 0 | Directed | CFG-BASE, CFG-NARROW, CFG-WIDE |
-| TEST-009 | REQ-FUNC-005 | Random delays on a_ready (0 to 8 cycles) | Channel A stable while valid and not ready; request accepted once | Constrained random | CFG-BASE |
-| TEST-010 | REQ-FUNC-007 | d_valid pulses while idle, before acceptance, and after the response, with a foreign and with the right d_source | Orphans discarded; no APB effect; next transfer correct | Directed and random | CFG-BASE, CFG-NARROW, CFG-WIDE |
-| TEST-011 | REQ-PERF-002 | Response in the acceptance cycle | 2 Access cycles | Directed | CFG-BASE |
-| TEST-012 | REQ-RESET-002 | Reset during A1, A2 and A3 | Both FSMs idle after release; no completion for the abandoned transfer | Directed | CFG-BASE |
-| TEST-013 | REQ-FUNC-004, REQ-PERF-003 | Back-to-back transfers of all kinds with random idle gaps | One outstanding request; intervals as in 10.4 | Constrained random | CFG-BASE |
-| TEST-014 | REQ-PARAM-001 | Parameter sweep, including illegal values | Legal values elaborate; illegal values are reported | Elaboration | CFG-BASE, CFG-NARROW |
-| TEST-015 | REQ-VER-001 | Check that both protocol checkers are bound | No checker error in any run | Review | CFG-BASE, CFG-NARROW |
-| TEST-016 | REQ-RTL-001, REQ-CLK-001 | Lint and CDC run | No finding; zero crossings | Static | CFG-BASE, CFG-NARROW |
-| TEST-017 | REQ-IF-003, REQ-IF-007 | Structural check that every non-constant output is driven by a flip-flop Q pin, and that the module boundaries are as in 14.2 | No violation | Static | CFG-BASE |
-| TEST-018 | REQ-DFT-001 | Scan rule check | No latch, loop, tri-state or gated clock | Static | CFG-BASE |
-| TEST-019 | REQ-FUNC-008, REQ-PERF-004 | Back-to-back transfers with i_apb_psel held at 1 and only i_apb_penable changing, in every ordered pair of write, read, illegal-strobe write and misaligned access, with a prompt device, a same-cycle response and a device error; then the same with one and with several idle cycles between transfers | Every transfer completes correctly in order; Setup-to-Setup intervals as in 10.4; no TL-UL request for the illegal ones; scoreboard match | Directed and constrained random | CFG-BASE, CFG-NARROW |
+| TEST-001 | REQ-RESET-001, REQ-IF-006 | Assert and release reset; observe outputs | All listed outputs 0 in reset (including o_tlul_a_opcode, o_tlul_a_address, o_tlul_a_data); o_tlul_d_ready becomes 1 at the first edge after release | Directed | All |
+| TEST-002 | REQ-FUNC-001, REQ-FUNC-002, REQ-FUNC-006, REQ-PERF-001 | Aligned write with PSTRB = 4'b1111 to a prompt device | PutFullData, size 2, mask 4'b1111, address and data correct; 3 Access cycles; PRDATA = 0 | Directed | All |
+| TEST-003 | REQ-FUNC-002, REQ-FUNC-003 | Random aligned reads and writes with random data | Scoreboard matches every request and completion | Constrained random | All |
+| TEST-004 | REQ-ERR-001, REQ-PERF-003 | Write with each of the 15 PSTRB values other than 4'b1111 | No TL-UL request; PREADY and PSLVERR in the first Access cycle; PRDATA = 0 | Directed | All |
+| TEST-005 | REQ-ERR-002, REQ-PERF-003 | Reads and writes with PADDR[1:0] = 2'b01, 2'b10, 2'b11 | Same as TEST-004 | Directed | All |
+| TEST-006 | REQ-FUNC-001, REQ-FUNC-003, REQ-FUNC-006, REQ-PERF-001 | Read with random data, PSTRB = 4'b0000 and also non-zero (ignored) | Get; PRDATA equals d_data; 3 Access cycles | Directed and random | All |
+| TEST-007 | REQ-ERR-003, REQ-FUNC-006 | Response with d_error = 1 on a read and on a write | PSLVERR = 1; PRDATA = 0 | Directed | All |
+| TEST-008 | REQ-ERR-004, REQ-ERR-005 | Every wrong d_opcode (7 values); and a response with every foreign d_source (2^PARA_SRC_W - 1 values), in the acceptance cycle and while waiting, before the real response (CFG-NARROW uses PARA_SRC_ID = 1) | Wrong d_opcode: PSLVERR = 1, PRDATA = 0. Foreign d_source: no completion; the transfer then completes with the data of its own response and PSLVERR = 0 | Directed | All |
+| TEST-009 | REQ-FUNC-005 | Every combination of 0 to 8 cycles of a_ready delay and a response delay of 0 (same cycle) to 7 cycles; random delays in the same ranges | Channel A stable while valid and not ready; request accepted once; Access phase of 2 + both delays | Directed and random | All |
+| TEST-010 | REQ-FUNC-007 | d_valid pulses while idle, before acceptance, and after the response, with a foreign and with the right d_source | Orphans discarded; no APB effect; next transfer correct | Directed and random | All |
+| TEST-011 | REQ-PERF-002 | Response in the acceptance cycle | 2 Access cycles | Directed | All |
+| TEST-012 | REQ-RESET-002 | Reset during A1, A2 and A3, of a write and of a read, with the filter off and on | Both FSMs idle after release; no request and no completion for the abandoned transfer | Directed | All |
+| TEST-013 | REQ-FUNC-004, REQ-PERF-003 | Back-to-back transfers of all kinds with random idle gaps | One outstanding request; intervals as in 10.4 | Constrained random | All |
+| TEST-014 | REQ-PARAM-001 | 7 legal and 12 illegal parameter sets, with the check instantiated (Icarus Verilog) and bound (slang) | Legal sets elaborate; every illegal set is reported with its rule | Elaboration, `make param` | All |
+| TEST-015 | REQ-VER-001 | The testbench fails when an assertion fails or never fires | No checker error in any run | Self-checking | All |
+| TEST-016 | REQ-RTL-001, REQ-IF-001, REQ-IF-002, REQ-CLK-001, REQ-CLK-002 | Rule check and lint; on the Yosys netlist: one clock and one reset on every flip-flop, and the asynchronous input drives only a chain of two flip-flops. This is a structural check, not a run of a sign-off CDC tool | No error; one crossing, CDC-001 | Static, `make check lint struct` | All |
+| TEST-017 | REQ-IF-003, REQ-IF-007 | Structural check that every non-constant output is driven by a flip-flop Q pin, and that the module boundaries are as in 14.2 | No violation | Static, `make struct` | All |
+| TEST-018 | REQ-DFT-001 | Structural check of the Yosys netlist | No latch, loop, tri-state, memory or gated clock | Static, `make struct` | All |
+| TEST-019 | REQ-FUNC-008, REQ-PERF-004 | Back-to-back transfers with i_apb_psel held at 1 and only i_apb_penable changing, in every ordered pair of write, read, illegal-strobe write and misaligned access, with a prompt device, a same-cycle response and a device error; then the same with one and with several idle cycles between transfers | Every transfer completes correctly in order; Setup-to-Setup intervals as in 10.4; no TL-UL request for the illegal ones; scoreboard match | Directed and constrained random | All |
+| TEST-020 | REQ-ERR-006, REQ-CLK-002 | All 8 PPROT values, write and read, with the filter off and on; 64 changes of the control at different times, 0 to 3 cycles before a transfer; random changes during random traffic | Rejected accesses get PSLVERR in the first Access cycle and no TL-UL request; a change is effective after exactly two clock edges | Directed and random | All (PARA_PPROT_CHK = 1, 2 and 3) |
+| TEST-021 | REQ-FUNC-009 | All tests with PARA_INTG_EN = 1, at PARA_ADDR_W = 32 and 16 | a_user of every request equals an independent model of the codes, built from the columns of the OpenTitan matrices | Directed and random | CFG-INTG |
+| TEST-022 | REQ-VER-001 | Faulty copies of the RTL (`verification/tests/run_mutation.py`) | The testbench or the structural check rejects every copy | Mutation run, `make mutation` | All |
 
 ### 15.3 Assertions and coverage
 
@@ -593,8 +633,8 @@ Block-level simulation with directed tests and constrained-random traffic (decis
 | SVA-001 | o_apb_pready only with i_apb_psel and i_apb_penable, for one cycle; o_apb_pslverr only with o_apb_pready | REQ-IF-004 | Verification source set | Never fails |
 | SVA-002 | Channel A stable while o_tlul_a_valid is high and i_tlul_a_ready is low | REQ-FUNC-005 | Verification source set | Never fails |
 | SVA-003 | At most one TL-UL request outstanding | REQ-FUNC-004 | Verification source set | Never fails |
-| SVA-004 | Opcode, size, mask and address legality (REF-005 legalAOpcode, sizeMatchesMask, addrSizeAligned, contigMask) | REQ-FUNC-002, REQ-FUNC-003 | tlul_assert bound at the TL-UL port | Never fails |
-| SVA-005 | a_param, a_size, a_mask, a_source and a_user constant | REQ-IF-005 | Verification source set | Never fails |
+| SVA-004 | Opcode, size, mask and address legality (REF-005 legalAOpcode, sizeMatchesMask, addrSizeAligned, contigMask) | REQ-FUNC-002, REQ-FUNC-003 | Verification source set, checks TL-01 to TL-05 (the rules of tlul_assert) | Never fails |
+| SVA-005 | a_param, a_size, a_mask and a_source constant | REQ-IF-005 | Verification source set | Never fails |
 | SVA-006 | o_tlul_d_ready is 0 in reset and 1 from the first edge after release | REQ-IF-006 | Verification source set | Never fails |
 | SVA-007 | No TL-UL request for an illegal APB request | REQ-ERR-001, REQ-ERR-002 | Verification source set | Never fails |
 | SVA-008 | o_tlul_a_valid rises in the cycle after a legal Setup phase | REQ-FUNC-001 | Verification source set | Never fails |
@@ -602,20 +642,23 @@ Block-level simulation with directed tests and constrained-random traffic (decis
 | SVA-010 | A cycle with i_apb_psel = 1 and i_apb_penable = 0 while the APB FSM is idle is followed in the next cycle by o_tlul_a_valid = 1 (legal request) or by o_apb_pready = 1 (illegal request), also when the cycle directly follows a PREADY cycle | REQ-FUNC-008 | Verification source set | Never fails |
 | SVA-011 | i_apb_psel and i_apb_penable stay 1 from the first Access cycle until o_apb_pready = 1, and a Setup cycle is followed by an Access cycle (checks APB-02 and APB-03) | ASM-001, DEP-002 | Verification source set; bind it in the SoC simulation too | Never fails |
 | SVA-012 | No Access phase (i_apb_psel = 1 and i_apb_penable = 1) in the first cycle after reset release (check APB-15) | ASM-001, DEP-002 | Verification source set; bind it in the SoC simulation too | Never fails |
+| SVA-013 | a_user is 0, or equals the expected instr_type and check bits (check TL-20) | REQ-IF-005, REQ-FUNC-009 | Verification source set | Never fails |
+| SVA-014 | An access that the filter rejects gets PREADY and PSLVERR in the next cycle and no TL-UL request (check APB-16) | REQ-ERR-006 | Verification source set | Never fails |
 | COV-001 | All 16 PSTRB values on writes, reads with PSTRB = 0 and non-zero | REQ-FUNC-002, REQ-ERR-001 | Verification source set | All bins hit |
-| COV-002 | Error kinds: d_error, wrong opcode, foreign source discarded, illegal strobe, misaligned address, on read and write | REQ-ERR-001 to REQ-ERR-005 | Verification source set | All bins hit |
-| COV-003 | a_ready wait cycles (0 to 8) and d_valid delay (0 to 6, and same-cycle) | REQ-PERF-001, REQ-PERF-002 | Verification source set | All bins hit |
+| COV-002 | Error kinds: d_error, wrong opcode, foreign source discarded, illegal strobe (write only), misaligned address, unprivileged and non-secure access rejected, on read and write | REQ-ERR-001 to REQ-ERR-006 | Verification source set | All bins hit |
+| COV-003 | a_ready wait cycles (0 to 8) and response delay (same cycle, and 1 to 7 cycles after the acceptance) | REQ-PERF-001, REQ-PERF-002 | Verification source set | All bins hit |
 | COV-004 | Orphan response before acceptance, while idle, and after the response | REQ-FUNC-007 | Verification source set | All bins hit |
 | COV-005 | Back-to-back pairs with i_apb_psel held high: write to write, write to read, read to write, read to read, and each of them to and from an illegal request; also the same pairs with 1 and with 2 or more idle cycles between | REQ-FUNC-008, REQ-PERF-004 | Verification source set | All bins hit |
+| COV-006 | Filter off and on with every PPROT[1:0]; the level rises and falls | REQ-ERR-006, REQ-CLK-002 | Verification source set | All bins hit |
 
-Assertions and coverage live outside the synthesis file list. The checkers sample channel A only while o_tlul_a_valid is 1, as REF-005 requires. The sticky error-kind counters mentioned in section 12 are part of this source set.
+Assertions and coverage live outside the synthesis file list. The checkers sample channel A only while o_tlul_a_valid is 1, as REF-005 requires. The coverage bins are counters in `verification/env/apb_tlul_coverage.sv`; a run fails when a bin is not hit, except the bins that PARA_PPROT_CHK makes impossible. The counters of COV-002 are the sticky error-kind counters of section 12. The last results, with tool versions and the hash of each RTL file, are in `verification/docs/test_results.md`.
 
 ### 15.4 Formal, CDC, and RDC
 
 | Analysis | Scope | Assumptions / constraints | Evaluation method |
 |---|---|---|---|
 | Formal | **Not required (confirmed by user, 2026-10-18):** verification is by simulation and assertions only | Not applicable | Not applicable |
-| CDC / RDC | Whole IP | Single clock, single reset | Tool run reports zero crossings (TEST-016) |
+| CDC / RDC | Whole IP | Single clock, single reset, one asynchronous input | Structural check of the netlist: one crossing, CDC-001 (TEST-016). A sign-off CDC and RDC tool has not been run; the integrator runs it in the SoC |
 
 ## 16. DFT and testability
 
@@ -634,27 +677,29 @@ Assertions and coverage live outside the synthesis file list. The checkers sampl
 
 ### 17.1 Timing constraints and budgets
 
-The SDC delivered with the IP is the executable form of the tables below. The SoC owns the clock source and the interface delays.
+`sdc/m_apb_tlul_bridge.sdc` is a template of the tables below. Its numbers are examples and have not been checked with a library or a timing tool; the integrator replaces them. The SoC owns the clock source and the interface delays.
 
 #### 17.1.1 Clock and analysis scenarios
 
 | Clock ID | Port / source object | Primary/generated and master | Period, waveform, phase / ratio | Latency / uncertainty / transition | Clock group / mode | Constraint source |
 |---|---|---|---|---|---|---|
-| CLK-CORE | i_clk_core | Primary | Set by the integrator (OI-004) | Set by the integrator | One group; functional mode | `m_apb_tlul_bridge.sdc` (delivered with the RTL) |
+| CLK-CORE | i_clk_core | Primary | Set by the integrator (OI-004); the template uses 5 ns as an example | Set by the integrator; the template uses 5 percent uncertainty | One group; functional mode | `sdc/m_apb_tlul_bridge.sdc` |
 
 #### 17.1.2 Interface timing budgets
 
 | Interface / port group | Direction | Reference clock | External min / max delay | Input transition / output load | IP timing budget | Mode / condition | Constraint source |
 |---|---|---|---|---|---|---|---|
-| APB4 inputs (psel, penable, pwrite, paddr, pstrb, pwdata) | Input | CLK-CORE | Set by the integrator | Set by the integrator | Critical: the Setup detect and the legality check drive the load enable of the channel-A flops in the same cycle, so the budget is one cycle minus setup minus the fan-out of about 66 flip-flops | Functional | `m_apb_tlul_bridge.sdc` |
-| TL-UL inputs (a_ready, d_valid, d_opcode, d_source, d_error, d_data) | Input | CLK-CORE | Set by the integrator | Set by the integrator | The response check (compare of d_opcode and d_source, OR with d_error) feeds the response flops and the FSM next-state logic in the same cycle | Functional | `m_apb_tlul_bridge.sdc` |
-| APB4 and TL-UL outputs | Output | CLK-CORE | Set by the integrator | Set by the integrator | Every changing output is a flip-flop Q pin: one cycle minus clock-to-output (REQ-IF-003) | Functional | `m_apb_tlul_bridge.sdc` |
+| APB4 inputs (psel, penable, pwrite, paddr, pprot, pstrb, pwdata) | Input | CLK-CORE | Set by the integrator | Set by the integrator | Critical: the Setup detect and the legality check drive the load enable of the channel-A flops in the same cycle, so the budget is one cycle minus setup minus the fan-out of about 66 flip-flops. Reference budget: at most 50 percent of the cycle outside the IP. With PARA_INTG_EN = 1 the parity trees (up to 32 inputs) are on the data path in the same cycle | Functional | `sdc/m_apb_tlul_bridge.sdc` |
+| TL-UL inputs (a_ready, d_valid, d_opcode, d_source, d_error, d_data) | Input | CLK-CORE | Set by the integrator | Set by the integrator | The response check (compare of d_opcode and d_source, OR with d_error) feeds the response flops and the FSM next-state logic in the same cycle | Functional | `sdc/m_apb_tlul_bridge.sdc` |
+| APB4 and TL-UL outputs | Output | CLK-CORE | Set by the integrator | Set by the integrator | Every changing output is a flip-flop Q pin: one cycle minus clock-to-output (REQ-IF-003) | Functional | `sdc/m_apb_tlul_bridge.sdc` |
 
 #### 17.1.3 Timing exception inventory
 
+The longest combinational path has 12 levels of two-input gates in CFG-BASE and CFG-INTG (Yosys, technology-independent, TEST-017). Together with the example of 5 ns and a 50 percent external budget this leaves about 0.2 ns per level including setup and fan-out; the integrator checks it with the real library. All other paths are single-cycle.
+
 | Exception ID | Type / SDC command | From | Through | To | Value and setup/hold/min/max meaning | Mode / condition | Technical rationale |
 |---|---|---|---|---|---|---|---|
-| Not applicable | No false path, multicycle path, min/max delay or clock group is needed | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Single synchronous domain, all paths single-cycle |
+| TE-001 | set_false_path | i_ctrl_pprot_filter_en | Not applicable | First flip-flop of u_pprot_sync | No timing check on the asynchronous input | All | CDC-001: 2-FF synchronizer of one quasi-static bit |
 
 ### 17.2 Physical assumptions
 
@@ -673,11 +718,11 @@ The SDC delivered with the IP is the executable form of the tables below. The So
 
 | Topic | Requirement / rationale | Verification method / expected behavior |
 |---|---|---|
-| Security boundary and threat assumptions | **Not required (confirmed by user, 2026-10-18):** the bridge makes no security decision; the TL-UL fabric enforces access control | Not applicable |
-| Access control / privilege | **Not required (confirmed by user, 2026-10-18):** PPROT is ignored (DEC-007) | Not applicable |
+| Security boundary and threat assumptions | The bridge makes one security decision, the optional PPROT filter (DEC-018). It gives no other protection: after the bridge all accesses look the same, as one TL-UL host with one privilege level, so a fabric cannot tell a privileged, secure or instruction access from any other | TEST-020 |
+| Access control / privilege | The integrator shall either switch the filter on with i_ctrl_pprot_filter_en, or filter PPROT before the bridge, when unprivileged or non-secure software can reach the APB port. The control register shall be writable only by trusted software. PPROT[2] (instruction) is never used | TEST-020; integration check |
 | Secure clearing / zeroization | **Not required (confirmed by user, 2026-10-18):** the payload flops hold no secret beyond one transfer | Not applicable |
 | Information leakage / side channels | **Not required (confirmed by user, 2026-10-18):** no secret-dependent timing | Not applicable |
-| ECC/parity and fault detection | **Not required (confirmed by user, 2026-10-18):** TL-UL bus integrity is out of scope (DEC-004, OI-001) | Not applicable |
+| ECC/parity and fault detection | With PARA_INTG_EN = 1 the bridge generates the command and data integrity of the request (REQ-FUNC-009). The path from the APB port to the integrity flops is not protected, and the response integrity is not checked (DEC-017) | TEST-021 |
 | Safety goal / integrity level | **Not required (confirmed by user, 2026-10-18):** no safety goal is assigned to this IP | Not applicable |
 | Diagnostics, fail-safe state, recovery | **Not required (confirmed by user, 2026-10-18):** no timeout or recovery mechanism in the IP (DEC-003) | Not applicable |
 
@@ -689,15 +734,16 @@ The SDC delivered with the IP is the executable form of the tables below. The So
 | REQ-FUNC-002 | m_apb_if, m_tlul_if | TEST-002, TEST-003, SVA-004, COV-001 | Simulation, assertion, coverage | All |
 | REQ-FUNC-003 | m_apb_if, m_tlul_if | TEST-003, TEST-006, SVA-004 | Simulation, assertion | All |
 | REQ-FUNC-004 | m_apb_if, m_tlul_if | TEST-013, SVA-003 | Simulation, assertion | All |
-| REQ-FUNC-005 | m_tlul_if | TEST-009, SVA-002 | Simulation, assertion | All |
+| REQ-FUNC-005 | m_tlul_if | TEST-009, SVA-002, COV-003 | Simulation, assertion | All |
 | REQ-FUNC-006 | m_apb_if, m_tlul_if | TEST-002, TEST-006, TEST-007 | Simulation | All |
 | REQ-FUNC-007 | m_tlul_if | TEST-010, SVA-009, COV-004 | Simulation, assertion, coverage | All |
 | REQ-FUNC-008 | m_apb_if | TEST-019, SVA-010, COV-005 | Simulation, assertion, coverage | All |
+| REQ-FUNC-009 | m_tlul_intg_gen, m_tlul_if | TEST-021, SVA-013 | Simulation, assertion | CFG-INTG |
 | REQ-IF-001 | m_apb_tlul_bridge | TEST-016 | Lint, review | All |
 | REQ-IF-002 | m_apb_tlul_bridge | TEST-016 | Lint, review | All |
 | REQ-IF-003 | m_apb_if, m_tlul_if | TEST-017 | Static structural check | All |
 | REQ-IF-004 | m_apb_if | SVA-001 | Assertion, APB protocol checker | All |
-| REQ-IF-005 | m_tlul_if | SVA-005 | Assertion | All |
+| REQ-IF-005 | m_tlul_if | SVA-005, SVA-013 | Assertion | All |
 | REQ-IF-006 | m_tlul_if | TEST-001, SVA-006 | Simulation, assertion | All |
 | REQ-IF-007 | m_apb_tlul_bridge | TEST-017 | Hierarchy review | All |
 | REQ-ERR-001 | m_apb_if | TEST-004, SVA-007, COV-001, COV-002 | Simulation, assertion, coverage | All |
@@ -705,7 +751,9 @@ The SDC delivered with the IP is the executable form of the tables below. The So
 | REQ-ERR-003 | m_tlul_if | TEST-007, COV-002 | Simulation, coverage | All |
 | REQ-ERR-004 | m_tlul_if | TEST-008, COV-002 | Simulation, coverage | All |
 | REQ-ERR-005 | m_tlul_if | TEST-008, COV-002 | Simulation, coverage | All |
-| REQ-CLK-001 | m_apb_tlul_bridge | TEST-016 | CDC analysis | All |
+| REQ-ERR-006 | m_apb_if | TEST-020, SVA-014, COV-002, COV-006 | Simulation, assertion, coverage | All |
+| REQ-CLK-001 | m_apb_tlul_bridge | TEST-016 | Structural CDC check | All |
+| REQ-CLK-002 | m_ctrl_sync | TEST-016, TEST-020, COV-006 | Structural CDC check, simulation | All |
 | REQ-RESET-001 | m_apb_if, m_tlul_if | TEST-001 | Reset test | All |
 | REQ-RESET-002 | m_apb_if, m_tlul_if | TEST-012 | Simulation | All |
 | REQ-PARAM-001 | m_apb_tlul_bridge | TEST-014 | Elaboration check | All |
@@ -714,7 +762,7 @@ The SDC delivered with the IP is the executable form of the tables below. The So
 | REQ-PERF-003 | m_apb_if | TEST-004, TEST-005, TEST-013 | Simulation | All |
 | REQ-PERF-004 | m_apb_if | TEST-019, COV-005 | Simulation, coverage | All |
 | REQ-RTL-001 | All modules | TEST-016 | Lint, review | All |
-| REQ-VER-001 | Verification source set | TEST-015 | Log review | All |
+| REQ-VER-001 | Verification source set | TEST-015, TEST-022 | Self-checking run, mutation run | All |
 | REQ-DFT-001 | All modules | TEST-018 | Static rule check | All |
 
 ## 20. Assumptions, dependencies, and decisions
@@ -725,15 +773,15 @@ The SDC delivered with the IP is the executable form of the tables below. The So
 | ASM-002 | Assumption | The TL-UL device returns exactly one response per request and no response before acceptance, and obeys REF-005 | A device that never answers blocks the bridge (DEC-003) | Open; integration check |
 | ASM-003 | Assumption | Data width 32 bits (DW = 32, DBW = 4, SZW = 2) and the OpenTitan default of 8-bit source ID | Section 6.2 | Announced to the designer, not contested |
 | ASM-004 | Assumption | The module is named `m_apb_tlul_bridge`; TL-UL ports use the tag `tlul` | Section 6.2 | Announced to the designer, not contested |
-| ASM-005 | Assumption | A width parameter PARA_A_USER_W is needed to declare o_tlul_a_user; it was not in the parameter list the designer approved (answer 4A). The parameter PARA_A_USER was removed on 2026-10-18 and o_tlul_a_user is driven to '0 | One extra parameter, no behavior | Confirmed by the designer, 2026-10-18; default width 1 (lowest) because the bits carry a fixed value |
+| ASM-005 | Assumption | A width parameter PARA_A_USER_W is needed to declare o_tlul_a_user; it was not in the parameter list the designer approved (answer 4A). The parameter PARA_A_USER was removed on 2026-10-18 and o_tlul_a_user is driven to '0 | One extra parameter, no behavior | Confirmed by the designer, 2026-10-18; default width 1 (lowest) because the bits carry a fixed value without the integrity |
 | ASM-006 | Assumption | The real-world applications of section 1.4 are proposed by the author from the common industrial use of this kind of block and confirmed by the user | Section 1.4 only; no requirement depends on them | Confirmed by the user, 2026-11-02 |
 | DEC-001 | Decision | Only full-strobe writes (PSTRB = 4'b1111) and word-aligned addresses are accepted; every other write PSTRB (including 4'b0000) and every misaligned address returns PSLVERR with no TL-UL request | Partial writes are not available through this bridge. TL-UL PutPartialData is never issued | Confirmed by the designer, 2026-10-18 |
 | DEC-002 | Decision | Single outstanding request; early launch: the request is captured at the Setup edge so that channel A is valid in the first Access cycle | 3 Access cycles with a prompt device; a_valid comes from a flop | Confirmed by the designer, 2026-10-18 |
 | DEC-003 | Decision | No timeout and no drain mechanism; the SoC watchdog handles a device that never answers, or that never answers with the d_source of the request | The APB Requester waits indefinitely (ERR-006) | Confirmed by the designer, 2026-10-18 |
-| DEC-004 | Decision | a_user is driven to zero (no parameter); no TL-UL bus integrity is generated or checked | See OI-001 | Confirmed by the designer, 2026-10-18 |
+| DEC-004 | Decision | Replaced by DEC-017. Before 2026-12-26: a_user is driven to zero and no bus integrity is generated or checked | None | Replaced, 2026-12-26 |
 | DEC-005 | Decision | "Every output comes from a flip-flop" is applied to all outputs that can change. Outputs that never change after reset (a_param, a_size, a_mask, a_source, a_user, a_opcode[1:0], a_address[1:0]) are constant tie-offs, not flip-flops | They have no logic and no glitch; adding flops with a constant D input would be removed by synthesis | Confirmed by the designer, 2026-10-18 (tie-off, no flip-flop needed) |
-| DEC-006 | Decision | The ports d_param, d_size, d_sink and d_user are present but unused; d_size and d_param are not checked. The width-only parameters PARA_D_SINK_W and PARA_D_USER_W default to 1 (lowest) | The full OpenTitan port set eases integration; unused inputs need a lint waiver | Port presence confirmed by the designer, 2026-10-18; the two width parameters were added by the author, confirm |
-| DEC-007 | Decision | PPROT is accepted and ignored | No privilege or instruction-fetch information reaches TL-UL (a_user is zero) | Announced, not contested |
+| DEC-006 | Decision | The ports d_param, d_size, d_sink and d_user are present but unused; d_size and d_param are not checked. The width-only parameters PARA_D_SINK_W and PARA_D_USER_W default to 1 (lowest) | The full OpenTitan port set eases integration; the unused inputs are joined in the net w_unused, so no lint waiver is needed | Port presence confirmed by the designer, 2026-10-18; the two width parameters closed with BUG-010, 2026-12-26 |
+| DEC-007 | Decision | Replaced by DEC-018. Before 2026-12-26: PPROT is accepted and always ignored | None | Replaced, 2026-12-26 |
 | DEC-008 | Decision | A response with d_source different from PARA_SRC_ID is discarded and the bridge keeps waiting. A response with the right d_source is checked for d_error and d_opcode; any failure gives PSLVERR = 1 and PRDATA = 0 | Replaces the answer 3B of 2026-10-18 for d_source, which ended the transfer with PSLVERR = 1 and let the late real response complete the next transfer with old data (BUG-001). Cost: a device or fabric that corrupts d_source makes the Requester wait (ERR-006) | Confirmed by the designer, 2026-10-18; d_source part changed by the designer, 2026-12-26 |
 | DEC-009 | Decision | Error kinds are not stored in the RTL; the sticky error observation is a verification-only counter in the verification source set. PRDATA is 0 on every error and write completion and holds its last value otherwise | Answer 1A asked for a simulation-only sticky flag; placing it in the RTL would leave dead logic | Confirmed by the designer, 2026-10-18 (no sticky flag in the RTL) |
 | DEC-010 | Decision | reg_d_ready is a flop reset to 0 with D = 1: o_tlul_d_ready is 0 in reset and 1 from the first edge after release | Satisfies answers 1A (0 after reset) and 2A (constant 1); a request cannot be outstanding in the first cycle | Confirmed by the designer, 2026-10-18 |
@@ -743,15 +791,17 @@ The SDC delivered with the IP is the executable form of the tables below. The So
 | DEC-014 | Decision | The Setup phase is recognized by the levels i_apb_psel = 1 and i_apb_penable = 0, never by an edge of i_apb_psel, so back-to-back transfers with i_apb_psel held high are supported with no added idle cycle | Section 5.3; REQ-FUNC-008 | Requested and confirmed by the designer, 2026-10-18 |
 | DEC-015 | Decision | PARA_SRC_ID is limited to the source bits that survive the fabric; 0 is recommended. The RTL is not changed | Section 8; closes BUG-002 | Confirmed by the designer, 2026-12-26 |
 | DEC-016 | Decision | The APB Requester, the bridge and the TL-UL side are always reset together. The bridge has no abort or drain logic for a partial reset | Section 7.3; the SoC never resets the Requester alone; closes BUG-003 | Confirmed by the designer, 2026-12-26 |
+| DEC-017 | Decision | The bridge generates the OpenTitan bus integrity in a_user when PARA_INTG_EN = 1. The default 0 keeps a_user at zero for a fabric without integrity checking. instr_type always marks a data access. The response integrity in d_user is not checked | Section 9.1; 14 more flip-flops and parity logic in the Setup cycle; no added cycle; closes BUG-004, OI-001 and TBD-001 | Confirmed by the designer, 2026-12-26 (generation in the RTL). The default value, the fixed instr_type and the unchecked response were chosen by the author |
+| DEC-018 | Decision | One new input, i_ctrl_pprot_filter_en, selects whether PPROT is ignored (0) or filtered (1). It comes from an external control register, is asynchronous, and passes a 2-FF synchronizer. PARA_PPROT_CHK selects what the filter rejects; the default rejects unprivileged and non-secure accesses | REQ-ERR-006, REQ-CLK-002, sections 7.2 and 18; closes BUG-005 | Confirmed by the designer, 2026-12-26 (input and synchronizer). The rule of the filter, PARA_PPROT_CHK and the reset value 0 were chosen by the author |
 | DEP-001 | Dependency | A TL-UL fabric or device that follows REF-002 and REF-005 | Interface behavior | Integration |
 | DEP-002 | Dependency | A reset controller that releases the reset synchronously to i_clk_core and resets the APB Requester and the TL-UL side (fabric and device) together with the bridge, in the sequence of section 7.3; this is mandatory. REF-002 notes that TileLink 1.7.1 asks hosts to hold valid low for 100 cycles in reset; the bridge drives valid low while reset is asserted, the length is set by the SoC | REQ-RESET-001, REQ-RESET-002 | Integration |
 | DEP-003 | Dependency | The integrator counts the source bits N that the M:1 sockets between the bridge and the device add, and keeps PARA_SRC_ID below 2^(PARA_SRC_W - N) | A larger value hangs every legal access (section 8, ERR-006) | Integration |
-| TBD-001 | Open decision | Layout and width of a_user: REF-002 describes instr_type, cmd_intg and data_intg in text but shows a struct with parity fields | PARA_A_USER_W (default 1); the bridge drives zero either way | Needs the integration project's tl_a_user_t |
+| TBD-001 | Closed | Layout and width of a_user | Section 9.1: tl_a_user_t of REF-007, 23 bits | Closed 2026-12-26 with DEC-017 |
 | TBD-002 | Open decision | Frequency, area and power targets depend on library and corner | Section 13 goals | Needs the integrator |
-| OI-001 | Open item | Bus integrity: REF-002 lists the integrity scheme as "To be filled in", yet OpenTitan devices that check command integrity may return d_error for a request whose a_user carries no valid integrity | The bridge may be unusable against such a device (every access gets PSLVERR) | Check the target device configuration before integration |
+| OI-001 | Closed | OpenTitan devices that check the integrity answer a request without it with d_error | PARA_INTG_EN = 1 is required for such devices | Closed 2026-12-26 with DEC-017 |
 | OI-002 | Open item | Whether an APB master can ever issue a first Access cycle without a preceding Setup phase in the target SoC (ASM-001) | A hang would result | Integration check |
-| OI-003 | Open item | The base TileLink specification (REF-006) is not in `../../../VLSIT_CODEX_CLAUDE_SKILLS/.claude/skills/vlsit-asic-ip-microspec/reference/md_doc` | REF-005 section references are not cross-checked | User to supply the PDF |
-| OI-004 | Open item | Clock frequency range | Sections 7.1 and 17.1.1 | Needs the integrator |
+| OI-003 | Open item | The base TileLink specification (REF-006) was not available to the author | REF-005 section references are not cross-checked | User to supply the PDF |
+| OI-004 | Open item | Clock frequency range | Sections 7.1 and 17.1.1; the SDC template uses 200 MHz as an example | Needs the integrator |
 
 ## 21. Glossary
 
@@ -767,12 +817,14 @@ The SDC delivered with the IP is the executable form of the tables below. The So
 | Setup / Access phase | The first cycle and the following cycles of an APB transfer |
 | Early launch | Capture of the request at the Setup edge so that TL-UL channel A is valid in the first Access cycle |
 | Orphan response | A TL-UL response for which no request has been accepted |
+| MuBi4 | Four-bit coded boolean of OpenTitan: 4'h6 true, 4'h9 false |
+| SECDED | Code that corrects one and detects two wrong bits; here only its check bits are generated |
 | FSM | Finite-state machine |
 
 ## 22. References used to shape this template
 
-1. Arm AMBA APB Protocol Specification, IHI 0024 Issue D, `../../../VLSIT_CODEX_CLAUDE_SKILLS/.claude/skills/vlsit-asic-ip-microspec/reference/md_doc/vlsit_apb_amba_apb_ihi0024d.md` (licensed, local use only): signals, transfers, error response, operating states, signal validity.
-2. OpenTitan TL-UL bus specification, `../../../VLSIT_CODEX_CLAUDE_SKILLS/.claude/skills/vlsit-asic-ip-microspec/reference/md_doc/vlsit_tilelink_ul_opentitan_tlul.md` (Apache-2.0, lowRISC): signals, opcodes, errors, timing diagrams.
-3. OpenTitan TL-UL protocol checker, `../../../VLSIT_CODEX_CLAUDE_SKILLS/.claude/skills/vlsit-asic-ip-microspec/reference/md_doc/vlsit_tilelink_ul_protocol_checker.md` (Apache-2.0, lowRISC): checks used in section 15.3.
+1. Arm AMBA APB Protocol Specification, IHI 0024 Issue D, [IHI 0024 Issue D](https://developer.arm.com/documentation/ihi0024/d/) (licensed): signals, transfers, error response, operating states, signal validity.
+2. OpenTitan TL-UL bus specification, [README.md](https://github.com/lowRISC/opentitan/blob/ee5f4a1/hw/ip/tlul/README.md) (Apache-2.0, lowRISC): signals, opcodes, errors, timing diagrams.
+3. OpenTitan TL-UL protocol checker, [TlulProtocolChecker.md](https://github.com/lowRISC/opentitan/blob/f6298b3/hw/ip/tlul/doc/TlulProtocolChecker.md) (Apache-2.0, lowRISC): checks used in section 15.3.
 4. VLSIT ASIC IP Design Specification Template and VLSIT RTL Design Rules v2: structure and coding baseline.
 5. Reference-IP research of this design: `research/reference_ip_log.md` (no qualified reference IP was found).

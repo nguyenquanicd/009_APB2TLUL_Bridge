@@ -1,5 +1,3 @@
-# Simulation run outputs
+# Simulation outputs
 
-Keep generated simulation outputs here, grouped by simulator, configuration, and run ID. Preserve commands, tool versions, input hashes, logs, and requested waveforms for replay. Do not store the only copy of a testbench or model here; those belong under verification/.
-
-If the active flow is a path-coupled package under verification/sim/, keep that package intact and use its documented run root.
+Binaries go to `build/` and logs to `verification/tests/sanity/`; Git ignores both. The tracked summary is [test_results.md](test_results.md).

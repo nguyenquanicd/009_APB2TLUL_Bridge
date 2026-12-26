@@ -1,8 +1,8 @@
 # Verification of m_apb_tlul_bridge / Kiểm chứng m_apb_tlul_bridge
 
-**EN:** `tb_apb_tlul_bridge.sv` is the self-checking testbench (requester model, TL-UL device model, scoreboard, monitors). `apb_tlul_protocol_assertions.sv` holds 37 protocol assertions on the APB4 and TL-UL ports. Run both with `make verify` (`make sim`, `make sim-narrow` and `make sim-wide`) from the parent folder; the results are written to `../verification/tests/sanity/`.
+**EN:** `verification/env/verificationtb_apb_tlul_bridge.sv` is the self-checking testbench (requester model, TL-UL device model, scoreboard, monitors). `verification/tests/verificationapb_tlul_protocol_assertions.sv` holds 39 protocol assertions on the APB4 and TL-UL ports, `verification/env/apb_tlul_coverage.sv` the functional coverage (91 bins) and `verification/env/apb_tlul_param_chk.sv` the parameter check. Run `make verify` in the IP root for the five configurations and `make help` for the other checks; logs go to `verification/tests/sanity/` (not in Git) and `make results` writes the summary [test_results.md](test_results.md).
 
-**VI:** `tb_apb_tlul_bridge.sv` là testbench tự kiểm (mô hình requester, mô hình thiết bị TL-UL, scoreboard, monitor). `apb_tlul_protocol_assertions.sv` chứa 37 assertion giao thức trên cổng APB4 và TL-UL. Chạy bằng `make verify` (`make sim`, `make sim-narrow` và `make sim-wide`) từ thư mục cha; kết quả ghi vào `../verification/tests/sanity/`.
+**VI:** `verification/env/verificationtb_apb_tlul_bridge.sv` là testbench tự kiểm (mô hình requester, mô hình thiết bị TL-UL, scoreboard, monitor). `verification/tests/verificationapb_tlul_protocol_assertions.sv` chứa 39 assertion giao thức trên cổng APB4 và TL-UL, `verification/env/apb_tlul_coverage.sv` đo functional coverage (91 bin), `verification/env/apb_tlul_param_chk.sv` kiểm tham số. Chạy `make verify` ở thư mục gốc của IP cho năm cấu hình, `make help` để xem các kiểm tra khác; log nằm trong `verification/tests/sanity/` (không đưa vào Git), `make results` ghi bản tóm tắt [test_results.md](test_results.md).
 
 ## How the assertions work / Cách các assertion hoạt động
 
@@ -10,9 +10,9 @@
 
 **VI:** Icarus Verilog không hỗ trợ SVA concurrent, nên mỗi assertion là một check theo clock có antecedent và consequent, lấy mẫu ở cạnh lên trước khi flop của design cập nhật (giống cách lấy mẫu của concurrent assertion). Module đếm **hits** (antecedent đúng) và **fails** cho từng assertion. Cuối bài test in bảng và báo FAIL nếu có assertion lỗi hoặc **không bao giờ kích hoạt** (check không kích hoạt thì không chứng minh gì). Bốn mask tắt các check mà test cố ý vi phạm (response mồ côi, chèn `d_opcode`/`d_source` sai, `d_size`/`d_param` ngẫu nhiên, đọc với `PSTRB` khác 0).
 
-## The 37 assertions / 37 assertion
+## The 39 assertions / 39 assertion
 
-Sources / Nguồn: APB = Arm IHI 0024 Issue D (`../../../VLSIT_CODEX_CLAUDE_SKILLS/.claude/skills/vlsit-asic-ip-microspec/reference/md_doc` of the skill `vlsit-asic-ip-microspec`); TL-UL = OpenTitan TL-UL specification and the `tlul_assert` protocol checker (the names legalAOpcode, sizeMatchesMask... are theirs); BRIDGE = requirement of this design; CROSS = relation between the APB transfer and the TL-UL request and response.
+Sources / Nguồn: APB = Arm IHI 0024 Issue D (REF-001 of the specification); TL-UL = OpenTitan TL-UL specification and the `tlul_assert` protocol checker (the names legalAOpcode, sizeMatchesMask... are theirs); BRIDGE = requirement of this design; CROSS = relation between the APB transfer and the TL-UL request and response.
 
 | ID | Rule / Quy tắc | Source / Nguồn |
 |---|---|---|
@@ -31,6 +31,7 @@ Sources / Nguồn: APB = Arm IHI 0024 Issue D (`../../../VLSIT_CODEX_CLAUDE_SKIL
 | APB-13 | `PREADY` is high for one cycle only | BRIDGE REQ-IF-004 |
 | APB-14 | `PREADY` and `PSLVERR` are LOW in reset | BRIDGE REQ-RESET-001 |
 | APB-15 | No Access phase in the first cycle after reset: the requester is reset together with the bridge | BRIDGE DEP-002 |
+| APB-16 | An access that the PPROT filter rejects gets `PSLVERR` in the next cycle and no TL-UL request / truy cập bị lọc nhận `PSLVERR` ngay và không tạo request | BRIDGE REQ-ERR-006 |
 | TL-01 | legalAOpcode: Get (3'b100), PutFullData (3'b000) or PutPartialData (3'b001) | TL-UL opcode table |
 | TL-02 | legalAParam: `a_param` is 0 | tlul_assert |
 | TL-03 | sizeMatchesMask: 2^`a_size` equals the number of `a_mask` bits | tlul_assert, TileLink 4.6 |
@@ -48,8 +49,9 @@ Sources / Nguồn: APB = Arm IHI 0024 Issue D (`../../../VLSIT_CODEX_CLAUDE_SKIL
 | TL-15 | `d_ready` is high from the first cycle after reset | BRIDGE DEC-010 |
 | TL-16 | A request starts only the cycle after an APB Setup phase / request chỉ bắt đầu sau Setup | BRIDGE DEC-002 |
 | TL-17 | `a_source` is the constant `PARA_SRC_ID` | BRIDGE REQ-IF-005 |
-| TL-18 | 4-byte size, full mask, Get or PutFullData, `a_user` is 0 | BRIDGE REQ-FUNC-002/003, DEC-004 |
+| TL-18 | 4-byte size, full mask, Get or PutFullData | BRIDGE REQ-FUNC-002/003 |
 | TL-19 | In reset `a_valid` and `d_ready` are LOW | TileLink 3.2.2, REQ-RESET-001 |
+| TL-20 | `a_user` is 0, or holds the right `instr_type`, `cmd_intg` and `data_intg` (independent model) / đúng mã integrity | BRIDGE REQ-IF-005, REQ-FUNC-009 |
 | CROSS-01 | The APB completion reflects the TL-UL response: `PSLVERR` = (`d_error` or wrong opcode), `PRDATA` = read data or 0 on an error; a response with a foreign `d_source` is discarded | BRIDGE REQ-ERR-003..005, REQ-FUNC-006 |
 | CROSS-02 | An illegal APB request (strobe not 4'b1111 on a write, or misaligned address) gives no TL-UL request and `PREADY` with `PSLVERR` in the next cycle | BRIDGE REQ-ERR-001/002, REQ-PERF-003 |
 | CROSS-03 | A legal APB request becomes the matching TL-UL request (opcode, address, write data) in the next cycle | BRIDGE REQ-FUNC-001..003 |

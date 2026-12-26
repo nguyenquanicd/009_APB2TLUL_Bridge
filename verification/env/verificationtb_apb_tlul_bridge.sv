@@ -12,17 +12,21 @@
 //     a programmable response delay (resp_delay, 0 = answer in the cycle of acceptance), fault
 //     injection (d_error, every wrong d_opcode), responses with every foreign d_source, and orphan
 //     responses with a foreign and with the right d_source;
-//   * random values on the inputs that the bridge must ignore (PPROT, d_param, d_size, d_sink, d_user).
+//   * the PPROT filter control, changed at any time between two clock edges, and random PPROT;
+//   * random values on the inputs that the bridge must ignore (PPROT[2], d_param, d_size, d_sink, d_user).
 // What it checks
 //   * every APB completion: number of Access cycles, PSLVERR, PRDATA (0 on error), read data;
 //   * every TL-UL request: opcode, address and data, and that an illegal APB request issues no
 //     TL-UL request at all;
+//   * a_user against an independent model of the OpenTitan integrity codes (protocol assertions);
+//   * functional coverage: the run fails when a bin is not hit (apb_tlul_coverage.sv);
+//   * the parameter values, at elaboration (apb_tlul_param_chk.sv);
 //   * protocol monitors: PREADY only in the Access phase and for one cycle, PSLVERR only with PREADY,
 //     channel A stable while a_valid is high and a_ready is low, constant fields (param, size, mask,
 //     source, user), one outstanding request, reset values, no X after reset.
 // Plusargs: +SEED=<n> (random seed, default 1), +N=<n> (random transfers, default 400).
 // Parameters (override with iverilog -P): PARA_ADDR_W, PARA_SRC_W, PARA_SRC_ID,
-// PARA_A_USER_W, PARA_D_SINK_W, PARA_D_USER_W.
+// PARA_A_USER_W, PARA_D_SINK_W, PARA_D_USER_W, PARA_INTG_EN, PARA_PPROT_CHK.
 // Expected Access cycles of a legal transfer: 2 + a_wait + resp_delay; of an illegal one: 1.
 // -----------------------------------------------------------------------------------------------
 module tb_apb_tlul_bridge #(
@@ -31,7 +35,9 @@ module tb_apb_tlul_bridge #(
   parameter PARA_SRC_ID = 0,
   parameter PARA_A_USER_W = 1,
   parameter PARA_D_SINK_W = 1,
-  parameter PARA_D_USER_W = 1
+  parameter PARA_D_USER_W = 1,
+  parameter PARA_INTG_EN = 0,
+  parameter PARA_PPROT_CHK = 3
 );
 
   localparam NWORDS = 64;
@@ -62,14 +68,38 @@ module tb_apb_tlul_bridge #(
   wire [1:0] d_size;
   reg [31:0] side = 32'h0;   // random source of the inputs that the bridge ignores
 
+  // PPROT filter control: driven between clock edges, with a 2-flop model of the synchronizer.
+  reg filt_async = 1'b0, filt_m1 = 1'b0, filt_m2 = 1'b0;
+  always @(posedge clk or negedge rst_n)
+    if (!rst_n) {filt_m2, filt_m1} <= 2'b00;
+    else        {filt_m2, filt_m1} <= {filt_m1, filt_async};
+
+  apb_tlul_param_chk #(
+    .PARA_ADDR_W (PARA_ADDR_W), .PARA_SRC_W (PARA_SRC_W), .PARA_SRC_ID (PARA_SRC_ID),
+    .PARA_A_USER_W (PARA_A_USER_W), .PARA_D_SINK_W (PARA_D_SINK_W), .PARA_D_USER_W (PARA_D_USER_W),
+    .PARA_INTG_EN (PARA_INTG_EN), .PARA_PPROT_CHK (PARA_PPROT_CHK)
+  ) param_chk ();
+
+  apb_tlul_coverage #(
+    .PARA_SRC_W (PARA_SRC_W), .PARA_SRC_ID (PARA_SRC_ID), .PARA_PPROT_CHK (PARA_PPROT_CHK)
+  ) cov (
+    .clk (clk), .rst_n (rst_n), .psel (psel), .penable (penable), .pwrite (pwrite), .addr_low (paddr[1:0]),
+    .pstrb (pstrb), .pprot (pprot[1:0]), .filter_on (filt_m2), .pready (pready),
+    .a_valid (a_valid), .a_ready (a_ready), .a_read (a_opcode[2]),
+    .d_valid (d_valid), .d_opcode (d_opcode), .d_source (d_source), .d_error (d_error)
+  );
+
   m_apb_tlul_bridge #(
     .PARA_ADDR_W (PARA_ADDR_W),
     .PARA_SRC_W  (PARA_SRC_W),
     .PARA_SRC_ID (PARA_SRC_ID),
     .PARA_A_USER_W (PARA_A_USER_W),
     .PARA_D_SINK_W (PARA_D_SINK_W),
-    .PARA_D_USER_W (PARA_D_USER_W)
+    .PARA_D_USER_W (PARA_D_USER_W),
+    .PARA_INTG_EN  (PARA_INTG_EN),
+    .PARA_PPROT_CHK (PARA_PPROT_CHK)
   ) dut (
+    .i_ctrl_pprot_filter_en (filt_async),
     .i_clk_core       (clk),
     .i_rst_n_core     (rst_n),
     .i_apb_psel       (psel),
@@ -105,7 +135,7 @@ module tb_apb_tlul_bridge #(
   );
 
   // ------------------------------------------------------------------ protocol assertions
-  // 37 assertions on the APB and TL-UL ports (see apb_tlul_protocol_assertions.sv). The four masks
+  // 39 assertions on the APB and TL-UL ports (see apb_tlul_protocol_assertions.sv). The four masks
   // switch off the checks that the test itself violates on purpose.
   reg chk_pstrb_rd = 1'b1;              // 0 while a read is driven with a non-zero PSTRB
   integer fails = 0;
@@ -125,6 +155,7 @@ module tb_apb_tlul_bridge #(
   reg dev_bad_src = 1'b0;    // send one response with a foreign d_source, the real one a cycle later
   reg [PARA_SRC_W-1:0] bad_mask = 1;   // bits of the foreign d_source that differ, never 0
   reg [2:0] op_mask = 3'b001;          // bits of the wrong d_opcode that differ, never 0
+  integer dir_pprot = -1;              // 0 to 7: use this PPROT instead of a random one
   integer dir_mask = 0;                // not 0: use this mask instead of a random one
   reg bad_side = 1'b0;                 // random d_param and d_size on valid responses
   integer src_seed = 1;                // seeds apart from the main sequence
@@ -216,10 +247,13 @@ module tb_apb_tlul_bridge #(
     .PARA_ADDR_W (PARA_ADDR_W),
     .PARA_SRC_W  (PARA_SRC_W),
     .PARA_SRC_ID (PARA_SRC_ID),
-    .PARA_A_USER_W (PARA_A_USER_W)
+    .PARA_A_USER_W (PARA_A_USER_W),
+    .PARA_INTG_EN (PARA_INTG_EN),
+    .PARA_PPROT_CHK (PARA_PPROT_CHK)
   ) chk (
     .clk (clk), .rst_n (rst_n),
     .psel (psel), .penable (penable), .pwrite (pwrite), .paddr (paddr), .pstrb (pstrb), .pwdata (pwdata),
+    .pprot (pprot), .i_filter_on (filt_m2),
     .pready (pready), .pslverr (pslverr), .prdata (prdata),
     .a_valid (a_valid), .a_ready (a_ready), .a_opcode (a_opcode), .a_param (a_param), .a_size (a_size),
     .a_source (a_source), .a_address (a_address), .a_mask (a_mask), .a_data (a_data), .a_user (a_user),
@@ -249,7 +283,6 @@ module tb_apb_tlul_bridge #(
       if (a_size !== 2'b10)           fail("a_size is not 2");
       if (a_mask !== 4'hF)            fail("a_mask is not 4'b1111");
       if (a_source !== SRC)           fail("a_source is not PARA_SRC_ID");
-      if (a_user !== {PARA_A_USER_W{1'b0}})            fail("a_user is not 0");
       if (a_opcode[1:0] !== 2'b00)    fail("a_opcode[1:0] is not 0");
       if (a_address[1:0] !== 2'b00)   fail("a_address[1:0] is not 0");
     end
@@ -301,21 +334,25 @@ module tb_apb_tlul_bridge #(
     input [31:0] wdata;
     input hold;
     integer n, req0, exp_cycles, fails0;
-    reg legal, exp_err, done;
+    reg legal, exp_err, done, reject;
     begin
       fails0 = fails;
       chk_pstrb_rd = wr || (strb == 4'h0);
-      legal      = (addr[1:0] == 2'b00) && (!wr || strb == 4'hF);
-      exp_err    = !legal || dev_err || dev_bad_op;
-      exp_cycles = legal ? (2 + a_wait + resp_delay + dev_bad_src) : 1;
       bad_mask   = (dir_mask != 0) ? dir_mask : $random(src_seed);
       if (bad_mask == 0) bad_mask = 1;
       op_mask    = (dir_mask != 0) ? dir_mask : $random(src_seed);
       if (op_mask == 0) op_mask = 3'b001;
       bad_side   = $random(src_seed);
       pprot      = $random(src_seed);
+      if (dir_pprot >= 0)                              pprot = dir_pprot;
+      else if (filt_async && ($random(src_seed) & 1))  pprot[1:0] = 2'b01;   // accepted by the filter
       req0 = req_count;
       psel = 1'b1; penable = 1'b0; pwrite = wr; paddr = addr; pstrb = strb; pwdata = wdata;
+      @(negedge clk);                       // the filter level that counts is the one in this Setup cycle
+      reject     = filt_m2 && ((((PARA_PPROT_CHK & 1) != 0) && !pprot[0]) || (((PARA_PPROT_CHK & 2) != 0) && pprot[1]));
+      legal      = (addr[1:0] == 2'b00) && (!wr || strb == 4'hF) && !reject;
+      exp_err    = !legal || dev_err || dev_bad_op;
+      exp_cycles = legal ? (2 + a_wait + resp_delay + dev_bad_src) : 1;
       @(posedge clk); #1;
       penable = 1'b1;
       n = 0;
@@ -414,8 +451,8 @@ module tb_apb_tlul_bridge #(
 
     // ---- T1: write then read back for every back pressure and response delay
     $display("T1: latency combinations");
-    for (w = 0; w < 4; w = w + 1)
-      for (r = 0; r < 4; r = r + 1) begin
+    for (w = 0; w < 9; w = w + 1)
+      for (r = 0; r < 8; r = r + 1) begin
         cfg(w, r);
         rand_addr; data_t = $random(seed);
         xfer(1'b1, addr_t, 4'hF, data_t, 1'b0);
@@ -501,10 +538,10 @@ module tb_apb_tlul_bridge #(
 
     // ---- T6: back-to-back with PSEL held and with gaps, every ordered pair of transfer kinds
     $display("T6: back-to-back transfers");
-    for (w = 0; w < 2; w = w + 1)
+    for (w = 0; w < 6; w = w + 1)           // w[0]: delays; w / 2: 0, 1 or 2 idle cycles between
       for (i = 0; i < 4; i = i + 1)
         for (k = 0; k < 4; k = k + 1) begin
-          cfg(w, w);
+          cfg(w[0], w[0]);
           rand_addr; data_t = $random(seed);
           case (i)
             0: xfer(1'b1, addr_t, 4'hF, data_t, 1'b1);
@@ -512,6 +549,7 @@ module tb_apb_tlul_bridge #(
             2: xfer(1'b1, addr_t, 4'h5, data_t, 1'b1);
             default: begin addr_t[1:0] = 2'b10; xfer(1'b0, addr_t, 4'h0, 32'h0, 1'b1); end
           endcase
+          if (w >= 2) idle(w / 2);
           rand_addr; data_t = $random(seed);
           case (k)
             0: xfer(1'b1, addr_t, 4'hF, data_t, 1'b0);
@@ -523,34 +561,71 @@ module tb_apb_tlul_bridge #(
 
     // ---- T7: reset in the middle of a transfer
     $display("T7: reset during a transfer");
-    cfg(0, 3);
-    rand_addr;
-    psel = 1'b1; penable = 1'b0; pwrite = 1'b1; paddr = addr_t; pstrb = 4'hF; pwdata = 32'hCAFEF00D;
+    for (k = 0; k < 12; k = k + 1) begin     // reset in A1, A2 and A3; write and read; filter off and on
+    cfg(0, 1);
+    #2 filt_async = (k >= 6);
+    idle(3);
+    rand_addr; pprot = 3'b001;
+    psel = 1'b1; penable = 1'b0; pwrite = ~k[0]; paddr = addr_t; pstrb = {4{~k[0]}}; pwdata = 32'hCAFEF00D ^ k;
     @(posedge clk); #1;
     penable = 1'b1;
-    repeat (2) begin @(posedge clk); #1; end
+    repeat ((k / 2) % 3) begin @(posedge clk); #1; end
+    if (a_valid !== ((k / 2) % 3 == 0) || pready !== ((k / 2) % 3 == 2)) fail("reset test is not in the wanted cycle");
     rst_n = 1'b0;
     repeat (2) @(posedge clk);
     #1;
     psel = 1'b0; penable = 1'b0;
     rst_n = 1'b1;
-    repeat (3) @(posedge clk);
-    #1;
+    repeat (6) begin
+      @(posedge clk); #1;
+      if (pready !== 1'b0 || a_valid !== 1'b0) fail("activity after a reset during a transfer");
+    end
     if (pready !== 1'b0 || a_valid !== 1'b0) fail("outputs active after a reset during a transfer");
     if (d_ready !== 1'b1) fail("d_ready is not 1 after the second reset release");
     // The write accepted before the reset did reach the device, so the model of the memory follows it.
     exp_mem[addr_t[7:2]] = mem[addr_t[7:2]];
     cfg(0, 1);
     xfer(1'b0, addr_t, 4'h0, 32'h0, 1'b0);
+    end
+    #1 filt_async = 1'b0;
+    idle(3);
+
+    // ---- T9: PPROT filter: every PPROT with the filter off and on; then a change of the control 0 to
+    //      3 cycles before a transfer, which must take effect after exactly two clock edges
+    $display("T9: PPROT filter");
+    cfg(0, 1);
+    for (w = 0; w < 2; w = w + 1) begin
+      #3 filt_async = w[0];
+      idle(3);
+      for (k = 0; k < 16; k = k + 1) begin
+        dir_pprot = k / 2;
+        rand_addr; data_t = $random(seed);
+        xfer(k[0], addr_t, 4'hF, data_t, 1'b0);
+      end
+    end
+    for (k = 0; k < 64; k = k + 1) begin
+      dir_pprot = (PARA_PPROT_CHK == 2) ? 3 : 0;    // rejected as soon as the filter is on
+      #(k[5:3]) filt_async = ~filt_async;
+      idle(k % 4);
+      if (k % 4 == 0) begin @(posedge clk); #1; end
+      rand_addr;
+      xfer(1'b0, addr_t, 4'h0, 32'h0, 1'b0);
+    end
+    dir_pprot = -1;
+    filt_async = 1'b0;
+    idle(3);
 
     // ---- T8: constrained-random transfers, PSEL held half of the time
     $display("T8: %0d random transfers, seed %0d", nrand, seed0);
     for (i = 0; i < nrand; i = i + 1) begin
-      cfg(rnd(4), rnd(4));
+      cfg(rnd(9), rnd(8));
+      if (rnd(8) == 0) filt_async <= #(1 + rnd(8)) ~filt_async;
+      dir_pprot = -1;
       rand_addr; data_t = $random(seed);
       kind = rnd(100);
       if (kind < 65 && a_wait != 0 && rnd(4) == 0) begin   // orphan before the acceptance
         orph_own = 1'b1; orph_rd = rnd(2);
+        dir_pprot = 1;                                     // the filter accepts this transfer
         arm_orph(1 + rnd(a_wait + 1));
       end
       if (kind < 35) begin
@@ -572,13 +647,14 @@ module tb_apb_tlul_bridge #(
     idle(4);
 
     chk.report;
-    if (fails == 0 && chk.fails == 0 && chk.vacuous == 0) begin
-      $display("TB PASS: apb_tlul_bridge, %0d TL-UL requests, 37 protocol assertions, ADDR_W=%0d SRC_W=%0d SRC_ID=%0d",
-               req_count, PARA_ADDR_W, PARA_SRC_W, PARA_SRC_ID);
+    cov.report;
+    if (fails == 0 && chk.fails == 0 && chk.vacuous == 0 && cov.unhit == 0) begin
+      $display("TB PASS: apb_tlul_bridge, %0d TL-UL requests, 39 protocol assertions, %0d coverage bins, ADDR_W=%0d SRC_W=%0d SRC_ID=%0d INTG_EN=%0d PPROT_CHK=%0d",
+               req_count, cov.total, PARA_ADDR_W, PARA_SRC_W, PARA_SRC_ID, PARA_INTG_EN, PARA_PPROT_CHK);
       $finish;
     end else begin
-      $fatal(1, "TB FAIL: %0d testbench check(s), %0d assertion failure(s), %0d assertion(s) never exercised",
-             fails, chk.fails, chk.vacuous);
+      $fatal(1, "TB FAIL: %0d testbench check(s), %0d assertion failure(s), %0d assertion(s) never exercised, %0d coverage bin(s) not hit",
+             fails, chk.fails, chk.vacuous, cov.unhit);
     end
   end
 

@@ -22,16 +22,22 @@ module m_tlul_if #(
   // Parameter values: 0 to 2^PARA_SRC_W - 1; default is 0.
   // Parameter unit: none
   parameter logic [31:0] PARA_SRC_ID = '0,
-  // Parameter Description: width of the a_user bits, which are always driven to zero.
+  // Parameter Description: width of the a_user bits; OpenTitan uses 23 with the bus integrity.
   // Parameter values: legal range is 1 to 32; default is 1.
   // Parameter unit: bit
   parameter logic [31:0] PARA_A_USER_W = 1,
+  // Parameter Description: 1 = generate the OpenTitan bus integrity in a_user, 0 = a_user is zero.
+  // Parameter values: 0 or 1; default is 0. The value 1 needs PARA_A_USER_W of 18 or more.
+  // Parameter unit: none
+  parameter logic [31:0] PARA_INTG_EN = 0,
   // Request size code 2 means a 4-byte access (a_size = 2'b10).
   localparam logic [31:0] LPARA_A_SIZE = 32'd2,
   // Request mask 4'b1111: every byte lane of the 32-bit bus is active.
   localparam logic [31:0] LPARA_A_MASK = 32'd15,
   // d_opcode of AccessAckData, the expected response of a Get request.
-  localparam logic [31:0] LPARA_D_ACK_DATA = 32'd1
+  localparam logic [31:0] LPARA_D_ACK_DATA = 32'd1,
+  // OpenTitan instr_type of a data access (MuBi4False).
+  localparam logic [31:0] LPARA_INSTR_DATA = 32'd9
 ) (
   // Clock and reset
   input  wire                      i_clk_core,
@@ -127,7 +133,47 @@ module m_tlul_if #(
   assign o_tlul_a_size   = LPARA_A_SIZE[1:0];
   assign o_tlul_a_mask   = LPARA_A_MASK[3:0];
   assign o_tlul_a_source = PARA_SRC_ID[PARA_SRC_W-1:0];
-  assign o_tlul_a_user   = '0;
+
+  // a_user: zero, or the OpenTitan layout {instr_type, cmd_intg, data_intg} with zeros above it.
+  // The check bits are calculated from the request of the Setup cycle and loaded with channel A,
+  // so they come from flip-flops and add no cycle. Every access is marked as a data access.
+  if (PARA_INTG_EN[0]) begin : gen_intg
+    logic [6:0] w_cmd_intg;
+    logic [6:0] w_data_intg;
+    logic [6:0] reg_cmd_intg;
+    logic [6:0] reg_data_intg;
+
+    m_tlul_intg_gen #(
+      .PARA_ADDR_W (PARA_ADDR_W)
+    ) u_intg_gen (
+      .i_req_wr     (i_req_wr),
+      .i_instr_type (LPARA_INSTR_DATA[3:0]),
+      .i_req_addr   (i_req_addr),
+      .i_req_wdata  (i_req_wdata),
+      .o_cmd_intg   (w_cmd_intg),
+      .o_data_intg  (w_data_intg)
+    );
+
+    // Integrity flip-flops: loaded with the request, held until the next one, reset to zero.
+    always_ff @(posedge i_clk_core, negedge i_rst_n_core) begin : p_ff_intg
+      if (!i_rst_n_core) begin
+        reg_cmd_intg  <= '0;
+        reg_data_intg <= '0;
+      end else if (w_load) begin
+        reg_cmd_intg  <= w_cmd_intg;
+        reg_data_intg <= w_data_intg;
+      end
+    end
+
+    // Layout of a_user: the default of zero fills the bits above instr_type.
+    always_comb begin : p_com_a_user
+      o_tlul_a_user = '0;
+      o_tlul_a_user[17:0] = {LPARA_INSTR_DATA[3:0], reg_cmd_intg, reg_data_intg};
+    end
+  end else begin : gen_no_intg
+    // No integrity: a_user is a constant zero.
+    assign o_tlul_a_user = '0;
+  end
 
   // Next-state logic: IDLE moves to REQ on a launch; REQ leaves when channel A is accepted, going
   // to IDLE if the response arrives in the same cycle and to WAIT otherwise; WAIT leaves on the

@@ -1,4 +1,5 @@
 build/
+verification/tests/sanity/
 
 # Generated tool output; waveform dumps are intentionally not ignored.
 *.dat

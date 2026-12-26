@@ -13,7 +13,11 @@ module m_apb_if #(
   // Parameter Description: width of the APB byte address; bits [1:0] are checked for alignment.
   // Parameter values: legal range is 16 to 32; default is 32.
   // Parameter unit: bit
-  parameter logic [31:0] PARA_ADDR_W = 32
+  parameter logic [31:0] PARA_ADDR_W = 32,
+  // Parameter Description: PPROT checks of the filter; bit 0 wants privileged, bit 1 wants secure.
+  // Parameter values: 1 to 3; default is 3 (both checks).
+  // Parameter unit: none
+  parameter logic [31:0] PARA_PPROT_CHK = 3
 ) (
   // Clock and reset
   input  wire                    i_clk_core,
@@ -24,11 +28,15 @@ module m_apb_if #(
   input  wire                    i_apb_penable,
   input  wire                    i_apb_pwrite,
   input  wire  [PARA_ADDR_W-1:0] i_apb_paddr,
+  input  wire  [1:0]             i_apb_pprot,
   input  wire  [3:0]             i_apb_pstrb,
   input  wire  [31:0]            i_apb_pwdata,
   output logic                   o_apb_pready,
   output logic                   o_apb_pslverr,
   output logic [31:0]            o_apb_prdata,
+
+  // Control: 1 = apply the PPROT filter; already synchronous to the clock
+  input  wire                    i_pprot_filter_en,
 
   // TL-UL request interface
   output logic                   o_req_launch,
@@ -54,6 +62,7 @@ module m_apb_if #(
   apb_state_type_def reg_fsm_apb_current_state;
   apb_state_type_def w_fsm_apb_nxt_state;
   logic w_setup;
+  logic w_prot_err;
   logic w_legal;
   logic w_req_launch;
   logic w_local_err;
@@ -68,9 +77,15 @@ module m_apb_if #(
   // back-to-back transfers with PSEL held high start exactly like the first transfer.
   assign w_setup = (reg_fsm_apb_current_state == ENUM_ST_IDLE) & i_apb_psel & ~i_apb_penable;
 
-  // Legal request: word-aligned address, and a full strobe when the access is a write.
-  // PSTRB is ignored on reads, where the APB requester drives it LOW.
-  assign w_legal = (i_apb_paddr[1:0] == 2'b00) & (~i_apb_pwrite | (i_apb_pstrb == 4'b1111));
+  // PPROT filter: an unprivileged access (PPROT[0] = 0) or a non-secure one (PPROT[1] = 1) is
+  // rejected when the filter is on and PARA_PPROT_CHK selects that check.
+  assign w_prot_err = i_pprot_filter_en & ((PARA_PPROT_CHK[0] & ~i_apb_pprot[0]) |
+                                           (PARA_PPROT_CHK[1] & i_apb_pprot[1]));
+
+  // Legal request: word-aligned address, a full strobe when the access is a write, and no PPROT
+  // rejection. PSTRB is ignored on reads, where the APB requester drives it LOW.
+  assign w_legal = (i_apb_paddr[1:0] == 2'b00) & (~i_apb_pwrite | (i_apb_pstrb == 4'b1111)) &
+                   ~w_prot_err;
 
   // A legal Setup phase launches the TL-UL request; an illegal one gets a local error answer.
   assign w_req_launch = w_setup & w_legal;

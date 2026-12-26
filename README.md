@@ -4,107 +4,62 @@
 
 Bridge from an APB4 completer interface to a TL-UL manager interface.
 
-**Status:** Inventory: 3 RTL source file(s), 3 specification/reference artifact(s), and 20 verification file(s) are present. Functional, lint, CDC/RDC, formal, and synthesis status was not rerun or re-certified by this directory reorganization.
+**Status:** specification v0.2. Rule check, lint, simulation of five configurations, parameter test, netlist structure check and mutation run are recorded in [verification/docs/test_results.md](verification/docs/test_results.md). Not done: synthesis with a cell library, static timing analysis, sign-off CDC/RDC, gate-level simulation and formal proof.
 
-## Standard directory structure
+**Integration, new in v0.2:** the input `i_ctrl_pprot_filter_en` must be connected. 0 ignores PPROT, as before; 1 rejects unprivileged and non-secure accesses with PSLVERR (`PARA_PPROT_CHK` selects which). It may be asynchronous. For an OpenTitan fabric that checks the bus integrity set `PARA_INTG_EN = 1` and `PARA_A_USER_W = 23`.
+
+## Directory structure
 
 ~~~text
-<IP>/
-├── README.md             Overall IP description and current status
-├── LICENSE               Usage terms and retained upstream notices
-├── spec/
-│   ├── README.md          Index of key specifications, registers, and figures
-│   └── spec/figures/           Block diagrams, waveforms, and specification figures
-├── rtl/                   Active synthesizable RTL; the sole filelist is filelist.f
-├── lint/                  Lint setup and retained lint evidence
-├── cdc/                   Clock-domain-crossing analysis and reports
-├── rdc/                   Reset-domain-crossing analysis and reports
-├── sdc/                   Timing constraints and timing collateral
-├── syn/                   Synthesis setup and evidence
-├── research/              Source research and external references
-├── verification/          Exactly five direct categories
-│   ├── docs/              Flat folder for plans, reports, and documentation
-│   ├── tests/             Reusable testcase sources and generators
-│   ├── models/            Independent reference models
-│   ├── env/               Testbench, BFMs, scripts, and configuration
-│   └── sim/               Isolated runs and preserved run archives
-├── review/
-│   ├── reference/         Supporting review evidence
-│   └── *.md               One Markdown report per review step
-└── archive/               Historical source snapshots and inactive collateral
+README.md                 This file
+LICENSE                   Usage terms
+Makefile                  All checks, see `make help`
+spec/                     Specification, figures, bug summary, process log
+rtl/                      Synthesizable RTL and filelist.f
+lint/                     Reasons of the remaining rule-check warnings
+sdc/                      Template of the timing constraints (example numbers)
+research/                 Research record of reference IPs
+review/                   Review reports of 2026-12-26 and their evidence
+bug_report/, bug_fix/     Bugs and the evidence of each fix
+verification/docs/        Verification notes and test_results.md
+verification/env/         Testbench, coverage, parameter check
+verification/tests/       Protocol assertions and check scripts
 ~~~
-
-000_Common is a shared-library exception and does not use this per-IP layout. Existing self-contained simulation workspaces remain atomic under verification/sim/ where moving their internal files would invalidate recorded run inputs or relative-path assumptions. formal/ is used when a standalone formal environment can be separated safely; otherwise formal collateral remains inside that self-contained verification package.
 
 ## Tổng quan IP và trạng thái
 
 Bridge from an APB4 completer interface to a TL-UL manager interface.
 
-**Trạng thái:** Inventory: 3 RTL source file(s), 3 specification/reference artifact(s), and 20 verification file(s) are present. Functional, lint, CDC/RDC, formal, and synthesis status was not rerun or re-certified by this directory reorganization.
+**Trạng thái:** đặc tả v0.2. Kết quả kiểm rule, lint, mô phỏng năm cấu hình, kiểm tham số, kiểm cấu trúc netlist và mutation nằm trong [verification/docs/test_results.md](verification/docs/test_results.md). Chưa làm: tổng hợp với thư viện cell, phân tích timing, CDC/RDC sign-off, mô phỏng gate-level và formal.
 
-## Cấu trúc thư mục chuẩn
+**Tích hợp, mới ở v0.2:** phải nối input `i_ctrl_pprot_filter_en`. Mức 0 bỏ qua PPROT như trước; mức 1 từ chối truy cập unprivileged và non-secure bằng PSLVERR (`PARA_PPROT_CHK` chọn loại nào). Tín hiệu được phép bất đồng bộ. Với fabric OpenTitan có kiểm integrity, đặt `PARA_INTG_EN = 1` và `PARA_A_USER_W = 23`.
+
+## Cấu trúc thư mục
 
 ~~~text
-<IP>/
-├── README.md             Mô tả IP và trạng thái có bằng chứng
-├── LICENSE               Điều khoản sử dụng và thông báo nguồn
-├── spec/
-│   ├── README.md          Chỉ mục đặc tả, thanh ghi và hình vẽ chính
-│   └── spec/figures/           Sơ đồ khối, waveform và hình của đặc tả
-├── rtl/                   RTL tổng hợp được; filelist duy nhất là filelist.f
-├── lint/                  Cấu hình lint và bằng chứng lint
-├── cdc/                   Phân tích và báo cáo crossing clock domain
-├── rdc/                   Phân tích và báo cáo crossing reset domain
-├── sdc/                   Ràng buộc và tài liệu timing
-├── syn/                   Cấu hình và bằng chứng synthesis
-├── research/              Nghiên cứu nguồn và tài liệu tham khảo
-├── verification/          Đúng năm loại thư mục trực tiếp
-│   ├── docs/              Thư mục phẳng chứa plan, report và tài liệu
-│   ├── tests/             Testcase và script sinh testcase
-│   ├── models/            Reference model độc lập
-│   ├── env/               Testbench, BFM, script và cấu hình
-│   └── sim/               Run mô phỏng và archive được giữ lại
-├── review/
-│   ├── reference/         Bằng chứng hỗ trợ review
-│   └── *.md               Mỗi bước review có một report Markdown
-└── archive/               Snapshot RTL cũ và tài liệu không còn hoạt động
+README.md                 File này
+LICENSE                   Điều khoản sử dụng
+Makefile                  Mọi kiểm tra, xem `make help`
+spec/                     Đặc tả, hình, tổng hợp bug, nhật ký
+rtl/                      RTL tổng hợp được và filelist.f
+lint/                     Lý do của các cảnh báo rule còn lại
+sdc/                      Mẫu ràng buộc timing (số liệu ví dụ)
+research/                 Nhật ký nghiên cứu IP tham khảo
+review/                   Báo cáo review 2026-12-26 và bằng chứng
+bug_report/, bug_fix/     Danh sách bug và bằng chứng của từng bản sửa
+verification/docs/        Tài liệu verification và test_results.md
+verification/env/         Testbench, coverage, kiểm tham số
+verification/tests/       Protocol assertion và script kiểm tra
 ~~~
-
 
 ## English
 
-This folder contains the APB4 Completer to TL-UL Manager bridge specification, synthesizable RTL, and self-checking verification environment. The bridge uses one clock domain and converts APB requests into TL-UL transactions.
+Run `make verify` in the repository root for the five simulation configurations; it needs only GNU make, a POSIX shell (Linux, MSYS2 or Git Bash) and Icarus Verilog. Run `make all` to add the rule check, lint, parameter test and structure check, `make results` to repeat everything with a second seed and the mutation run and to write the result file, and `make help` for every target and option.
 
-| Path | Contents |
-|---|---|
-| `APB2TLUL_Bridge_Design_Specification.md` | Architecture, interfaces, behavior, and verification requirements |
-| `rtl/` | RTL modules and compile-order `filelist.f` |
-| `verification/` | Testbench, protocol assertions, and verification notes |
-| `spec/figures/` | Block diagram and protocol waveform sources/renderings |
-| `research/` | Reference-IP research record |
-| `verification/tests/sanity/` | Check, lint, and simulation reports copied from the example project |
-| `Makefile` | Commands for rule checks, lint, and simulation |
-| `design_process_log.md` | Design decisions and development history |
-
-Run `make verify` in the repository root for the three simulation configurations; it needs only GNU make, a POSIX shell (Linux, MSYS2 or Git Bash) and Icarus Verilog. Run `make all` to add the rule check and lint, and `make help` for every target and option. Generated binaries go to `build/` and are excluded by `.gitignore`.
-
-The RTL rule-check/lint scripts and protocol reference text are kept in the sibling `VLSIT_CODEX_CLAUDE_SKILLS` repository and are referenced with relative paths; they are not duplicated here. Keep both repositories side by side for the reference links to resolve. The Makefile looks for the scripts there and then in `~/.claude/skills`; for another place, run `make all SKILL=<folder of vlsit_rtl_check.py>`.
+The rule-check and lint scripts are not part of this repository. The Makefile looks for them in the sibling repository `VLSIT_CODEX_CLAUDE_SKILLS` and then in `~/.claude/skills`; for another place, run `make all SKILL=<folder of vlsit_rtl_check.py>`.
 
 ## Tiếng Việt
 
-Thư mục này chứa đặc tả, RTL có thể tổng hợp và môi trường verification tự kiểm cho cầu nối APB4 Completer sang TL-UL Manager. Thiết kế dùng một miền clock và chuyển request APB thành giao dịch TL-UL.
+Chạy `make verify` ở thư mục gốc để mô phỏng năm cấu hình; chỉ cần GNU make, POSIX shell (Linux, MSYS2 hoặc Git Bash) và Icarus Verilog. `make all` chạy thêm kiểm rule, lint, kiểm tham số và kiểm cấu trúc; `make results` chạy lại tất cả với seed thứ hai cùng mutation rồi ghi file kết quả; `make help` liệt kê mọi target và tùy chọn.
 
-| Đường dẫn | Nội dung |
-|---|---|
-| `APB2TLUL_Bridge_Design_Specification.md` | Kiến trúc, interface, chức năng và yêu cầu verification |
-| `rtl/` | Các module RTL và `filelist.f` theo thứ tự biên dịch |
-| `verification/` | Testbench, protocol assertion và hướng dẫn verification |
-| `spec/figures/` | Sơ đồ khối và waveform giao thức cùng file nguồn |
-| `research/` | Nhật ký nghiên cứu IP tham khảo |
-| `verification/tests/sanity/` | Báo cáo check, lint và mô phỏng được chép từ project ví dụ |
-| `Makefile` | Lệnh kiểm tra rule, lint và mô phỏng |
-| `design_process_log.md` | Nhật ký quyết định và quá trình phát triển |
-
-Chạy `make verify` ở thư mục gốc để mô phỏng ba cấu hình; chỉ cần GNU make, POSIX shell (Linux, MSYS2 hoặc Git Bash) và Icarus Verilog. `make all` chạy thêm rule check và lint, `make help` liệt kê mọi target và tùy chọn. Binary được tạo trong `build/` và loại khỏi Git bằng `.gitignore`.
-
-Script rule-check/lint và tài liệu protocol nằm trong repository bên cạnh `VLSIT_CODEX_CLAUDE_SKILLS`; thư mục này tham chiếu chúng bằng đường dẫn tương đối, không sao chép trùng. Để liên kết tài liệu hoạt động, giữ hai repository cạnh nhau. Makefile tìm script ở đó rồi ở `~/.claude/skills`; nếu script nằm chỗ khác, chạy `make all SKILL=<thư mục chứa vlsit_rtl_check.py>`.
+Script kiểm rule và lint không nằm trong repository này. Makefile tìm chúng ở repository bên cạnh `VLSIT_CODEX_CLAUDE_SKILLS`, rồi ở `~/.claude/skills`; nếu nằm chỗ khác, chạy `make all SKILL=<thư mục chứa vlsit_rtl_check.py>`.
