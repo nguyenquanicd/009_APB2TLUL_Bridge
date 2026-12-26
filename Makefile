@@ -1,7 +1,7 @@
 # 009_APB2TLUL_Bridge - RTL rule check, lint and self-checking simulation.
 #
-#   make verify        both simulation configurations; needs only Icarus Verilog
-#   make all           rule check, lint and both simulation configurations
+#   make verify        the three simulation configurations; needs only Icarus Verilog
+#   make all           rule check, lint and the three simulation configurations
 #   make sim SEED=7 N=2000     another random seed and more random transfers
 #   make help          every target and option
 #
@@ -37,24 +37,28 @@ TB_SRCS  := verification/tests/verificationapb_tlul_protocol_assertions.sv \
             verification/env/verificationtb_apb_tlul_bridge.sv
 NARROW   := -P$(TB_TOP).PARA_ADDR_W=16 -P$(TB_TOP).PARA_SRC_W=1 -P$(TB_TOP).PARA_SRC_ID=1
 
+WIDE     := -P$(TB_TOP).PARA_SRC_ID=90 -P$(TB_TOP).PARA_A_USER_W=16 -P$(TB_TOP).PARA_D_SINK_W=4 \
+            -P$(TB_TOP).PARA_D_USER_W=32
+
 BUILD    := build
 SANITY   ?= verification/tests/sanity
 SEED     ?= 1
 N        ?= 400
 
 # The Windows build of iverilog stops when TMP/TEMP name a missing folder, so build/ is used.
-sim sim-narrow: export TMP    := $(or $(shell cygpath -m "$(CURDIR)/$(BUILD)" 2>/dev/null),$(CURDIR)/$(BUILD))
-sim sim-narrow: export TEMP   := $(or $(shell cygpath -m "$(CURDIR)/$(BUILD)" 2>/dev/null),$(CURDIR)/$(BUILD))
+sim sim-narrow sim-wide: export TMP    := $(or $(shell cygpath -m "$(CURDIR)/$(BUILD)" 2>/dev/null),$(CURDIR)/$(BUILD))
+sim sim-narrow sim-wide: export TEMP   := $(or $(shell cygpath -m "$(CURDIR)/$(BUILD)" 2>/dev/null),$(CURDIR)/$(BUILD))
 
-.PHONY: help all check rule lint verify sim sim-narrow clean need-skill
+.PHONY: help all check rule lint verify sim sim-narrow sim-wide clean need-skill
 
 help:
-	@echo "make verify      sim and sim-narrow (needs only Icarus Verilog)"
-	@echo "make all         check, lint, sim and sim-narrow"
+	@echo "make verify      sim, sim-narrow and sim-wide (needs only Icarus Verilog)"
+	@echo "make all         check, lint and verify"
 	@echo "make check       VLSIT RTL rule check (also: make rule)"
 	@echo "make lint        Verilator and slang lint"
 	@echo "make sim         testbench, default parameters"
 	@echo "make sim-narrow  testbench, PARA_ADDR_W=16 PARA_SRC_W=1 PARA_SRC_ID=1"
+	@echo "make sim-wide    testbench, PARA_SRC_ID=90 PARA_A_USER_W=16 PARA_D_SINK_W=4 PARA_D_USER_W=32"
 	@echo "make clean       remove $(BUILD)/"
 	@echo "Logs and reports go to $(SANITY)/"
 	@echo "Options: SEED N OSSCAD PYTHON SKILL SANITY"
@@ -62,7 +66,7 @@ help:
 all: check lint verify
 	@echo "ALL CHECKS PASSED (results in $(SANITY)/)"
 
-verify: sim sim-narrow
+verify: sim sim-narrow sim-wide
 
 $(BUILD) $(SANITY):
 	@mkdir -p $@
@@ -88,6 +92,10 @@ sim: | $(BUILD) $(SANITY)
 sim-narrow: | $(BUILD) $(SANITY)
 	$(IVERILOG) -g2012 -s $(TB_TOP) $(NARROW) -o $(BUILD)/sim_narrow.vvp $(RTL_SRCS) $(TB_SRCS)
 	@$(VVP) $(BUILD)/sim_narrow.vvp +SEED=$(SEED) +N=$(N) > $(SANITY)/sim_narrow.log 2>&1; rc=$$?; cat $(SANITY)/sim_narrow.log; exit $$rc
+
+sim-wide: | $(BUILD) $(SANITY)
+	$(IVERILOG) -g2012 -s $(TB_TOP) $(WIDE) -o $(BUILD)/sim_wide.vvp $(RTL_SRCS) $(TB_SRCS)
+	@$(VVP) $(BUILD)/sim_wide.vvp +SEED=$(SEED) +N=$(N) > $(SANITY)/sim_wide.log 2>&1; rc=$$?; cat $(SANITY)/sim_wide.log; exit $$rc
 
 clean:
 	@rm -rf $(BUILD)

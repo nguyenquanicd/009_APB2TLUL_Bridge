@@ -16,17 +16,17 @@ Last update: 2026-12-26 by step `bug_fix`.
 | High | 4 |
 | Medium | 8 |
 | Low | 3 |
-| Pending confirmation | 12 |
-| Engineer confirmed | 3 |
-| Closed | 3 |
-| Open | 12 |
+| Pending confirmation | 11 |
+| Engineer confirmed | 4 |
+| Closed | 4 |
+| Open | 11 |
 
 ## 2. Step reports
 
 | Step | Report | Last run | Bugs | Open | Pending | Closed |
 |---|---|---|---|---|---|---|
 | spec_review | [vlsit_apb2tlul_bridge_spec_review.md](../bug_report/vlsit_apb2tlul_bridge_spec_review.md) | 2026-12-26 | 10 | 8 | 8 | 2 |
-| impl_review | [vlsit_apb2tlul_bridge_impl_review.md](../bug_report/vlsit_apb2tlul_bridge_impl_review.md) | 2026-12-26 | 5 | 4 | 4 | 1 |
+| impl_review | [vlsit_apb2tlul_bridge_impl_review.md](../bug_report/vlsit_apb2tlul_bridge_impl_review.md) | 2026-12-26 | 5 | 3 | 3 | 2 |
 
 ## 3. All bugs
 
@@ -44,7 +44,7 @@ Last update: 2026-12-26 by step `bug_fix`.
 | [BUG-010](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-010-configuration-table-references-and-decision-states-are-out-of-date) | Configuration table, references and decision states are out of date | Low | Specification defect | spec_review | 2026-12-26 | Pending | - | - | Open | - |
 | [BUG-011](../bug_report/vlsit_apb2tlul_bridge_impl_review.md#bug-011-the-delivered-simulation-flow-does-not-run) | The delivered simulation flow does not run | High | Tool or flow issue | impl_review | 2026-12-26 | Fix setup | VLSI Technology | 2026-12-26 | Closed | Makefile rewritten: verify compiles the assertion file and runs both configurations; targets all, check, sim, sim-narrow and clean added; script folder found without a personal path or set with SKILL; TMP and TEMP point to build/; the lint script gets a file list without comment lines, which it does not accept. verification/env/verificationMakefile now forwards to the root Makefile. README.md updated. Checked in clean clones with GNU make of MSYS2: make all and make -j4 all pass, make verify passes with seed 7 and 2000 transfers and with a CRLF Makefile, a broken RTL makes make sim fail. The two verification file names were not changed. On Linux only the command list (make -n) was checked. Branch fix/BUG-001 |
 | [BUG-012](../bug_report/vlsit_apb2tlul_bridge_impl_review.md#bug-012-a-large-part-of-the-verification-plan-does-not-exist) | A large part of the verification plan does not exist | High | Testbench defect | impl_review | 2026-12-26 | Pending | - | - | Open | - |
-| [BUG-013](../bug_report/vlsit_apb2tlul_bridge_impl_review.md#bug-013-the-fault-stimulus-is-too-narrow-to-detect-several-plausible-rtl-errors) | The fault stimulus is too narrow to detect several plausible RTL errors | Medium | Testbench defect | impl_review | 2026-12-26 | Pending | - | - | Open | - |
+| [BUG-013](../bug_report/vlsit_apb2tlul_bridge_impl_review.md#bug-013-the-fault-stimulus-is-too-narrow-to-detect-several-plausible-rtl-errors) | The fault stimulus is too narrow to detect several plausible RTL errors | Medium | Testbench defect | impl_review | 2026-12-26 | Fix setup | VLSI Technology | 2026-12-26 | Closed | The testbench sends all 7 wrong opcodes and every foreign d_source for reads and writes, orphans with the right source (directed and random), and random values on PPROT, d_param, d_size, d_sink and d_user; new configuration CFG-WIDE (make sim-wide) with wide user and sink ports. The sequence of PB-01 came with BUG-001. Of 11 faulty RTL copies the old testbench detects 1 and the new one all 11, see bug_fix/BUG-013/results.txt. Left out: PSEL falling before PREADY, which needs the decision of BUG-003. Coverage collection stays in BUG-012. Branch fix/BUG-001 |
 | [BUG-014](../bug_report/vlsit_apb2tlul_bridge_impl_review.md#bug-014-the-claimed-results-have-no-evidence-in-the-repository) | The claimed results have no evidence in the repository | Medium | Tool or flow issue | impl_review | 2026-12-26 | Pending | - | - | Open | - |
 | [BUG-015](../bug_report/vlsit_apb2tlul_bridge_impl_review.md#bug-015-five-unused-inputs-give-lint-warnings-and-have-no-recorded-handling) | Five unused inputs give lint warnings and have no recorded handling | Low | RTL defect | impl_review | 2026-12-26 | Pending | - | - | Open | - |
 
@@ -59,7 +59,6 @@ Last update: 2026-12-26 by step `bug_fix`.
 | [BUG-006](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-006-the-application-table-promises-a-throughput-the-design-does-not-have) | The application table promises a throughput the design does not have | Medium | spec_review | Pending | Open |
 | [BUG-007](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-007-para_src_id-is-truncated-without-a-message-req-param-001-is-not-implemented) | PARA_SRC_ID is truncated without a message; REQ-PARAM-001 is not implemented | Medium | spec_review | Pending | Open |
 | [BUG-008](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-008-the-timing-contract-has-no-number-and-names-an-sdc-file-that-does-not-exist) | The timing contract has no number and names an SDC file that does not exist | Medium | spec_review | Pending | Open |
-| [BUG-013](../bug_report/vlsit_apb2tlul_bridge_impl_review.md#bug-013-the-fault-stimulus-is-too-narrow-to-detect-several-plausible-rtl-errors) | The fault stimulus is too narrow to detect several plausible RTL errors | Medium | impl_review | Pending | Open |
 | [BUG-014](../bug_report/vlsit_apb2tlul_bridge_impl_review.md#bug-014-the-claimed-results-have-no-evidence-in-the-repository) | The claimed results have no evidence in the repository | Medium | impl_review | Pending | Open |
 | [BUG-009](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-009-two-differences-from-ref-002-are-not-listed-as-deviations) | Two differences from REF-002 are not listed as deviations | Low | spec_review | Pending | Open |
 | [BUG-010](../bug_report/vlsit_apb2tlul_bridge_spec_review.md#bug-010-configuration-table-references-and-decision-states-are-out-of-date) | Configuration table, references and decision states are out of date | Low | spec_review | Pending | Open |
@@ -104,5 +103,9 @@ Oldest first; rows are only appended.
 | 2026-12-26 | bug_fix | BUG-011 | Decision | Pending -> Fix setup |
 | 2026-12-26 | bug_fix | BUG-011 | Status | Open -> Closed |
 | 2026-12-26 | bug_fix | BUG-011 | Resolution | - -> Makefile rewritten: verify compiles the assertion file and runs both configurations; targets all, check, sim, sim-narrow and clean added; script folder found without a personal path or set with SKILL; TMP and TEMP point to build/; the lint script gets a file list without comment lines, which it does not accept. verification/env/verificationMakefile now forwards to the root Makefile. README.md updated. Checked in clean clones with GNU make of MSYS2: make all and make -j4 all pass, make verify passes with seed 7 and 2000 transfers and with a CRLF Makefile, a broken RTL makes make sim fail. The two verification file names were not changed. On Linux only the command list (make -n) was checked. Branch fix/BUG-001 |
+| 2026-12-26 | bug_fix | - | Step run | 0 bug(s), 0 pending, 0 closed; BUG-013: closed, wider fault stimulus |
+| 2026-12-26 | bug_fix | BUG-013 | Decision | Pending -> Fix setup |
+| 2026-12-26 | bug_fix | BUG-013 | Status | Open -> Closed |
+| 2026-12-26 | bug_fix | BUG-013 | Resolution | - -> The testbench sends all 7 wrong opcodes and every foreign d_source for reads and writes, orphans with the right source (directed and random), and random values on PPROT, d_param, d_size, d_sink and d_user; new configuration CFG-WIDE (make sim-wide) with wide user and sink ports. The sequence of PB-01 came with BUG-001. Of 11 faulty RTL copies the old testbench detects 1 and the new one all 11, see bug_fix/BUG-013/results.txt. Left out: PSEL falling before PREADY, which needs the decision of BUG-003. Coverage collection stays in BUG-012. Branch fix/BUG-001 |
 
 <!-- VLSIT_BUG_SUMMARY_END -->

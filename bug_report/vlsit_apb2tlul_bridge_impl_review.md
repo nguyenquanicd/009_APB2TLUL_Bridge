@@ -24,7 +24,7 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 |---|---|---|---|---|---|---|
 | BUG-011 | The delivered simulation flow does not run | High | Tool or flow issue | Fix setup | Fix setup | Closed |
 | BUG-012 | A large part of the verification plan does not exist | High | Testbench defect | Fix setup | Pending | Open |
-| BUG-013 | The fault stimulus is too narrow to detect several plausible RTL errors | Medium | Testbench defect | Fix setup | Pending | Open |
+| BUG-013 | The fault stimulus is too narrow to detect several plausible RTL errors | Medium | Testbench defect | Fix setup | Fix setup | Closed |
 | BUG-014 | The claimed results have no evidence in the repository | Medium | Tool or flow issue | Update document | Pending | Open |
 | BUG-015 | Five unused inputs give lint warnings and have no recorded handling | Low | RTL defect | Fix RTL | Pending | Open |
 
@@ -37,9 +37,9 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | High | 2 |
 | Medium | 2 |
 | Low | 1 |
-| Pending confirmation | 4 |
-| Engineer confirmed | 1 |
-| Closed | 1 |
+| Pending confirmation | 3 |
+| Engineer confirmed | 2 |
+| Closed | 2 |
 
 ## 3. Bugs
 
@@ -124,11 +124,11 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Severity | Medium: Each comparison bit and each state condition of the response path is then needed for the tests to pass. |
 | Proposed action | Fix setup: Randomize the wrong source and opcode over all other values, send orphans with the right source, add the sequences of PB-01 and PB-02, toggle the unused inputs, and simulate wider user and sink ports. |
 | Conclusion | Lỗi d_source chỉ lật bit 0, d_opcode sai chỉ có 000 và 001, nên RTL chỉ so sánh 1 bit vẫn pass (đã chạy thử 2 mutant, regression đều báo PASS; test bổ sung 5 bắt được cả hai). Orphan luôn có source sai. Không có ca response lạ khi response thật còn nợ (PB-01). |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Open |
+| Engineer Confirmation | Fix setup |
+| Engineer | VLSI Technology |
+| Date | 2026-12-26 |
+| Resolution | The testbench sends all 7 wrong opcodes and every foreign d_source for reads and writes, orphans with the right source (directed and random), and random values on PPROT, d_param, d_size, d_sink and d_user; new configuration CFG-WIDE (make sim-wide) with wide user and sink ports. The sequence of PB-01 came with BUG-001. Of 11 faulty RTL copies the old testbench detects 1 and the new one all 11, see bug_fix/BUG-013/results.txt. Left out: PSEL falling before PREADY, which needs the decision of BUG-003. Coverage collection stays in BUG-012. Branch fix/BUG-001 |
+| Status | Closed |
 
 ### BUG-014 The claimed results have no evidence in the repository
 

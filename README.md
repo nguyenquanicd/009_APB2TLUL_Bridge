@@ -86,7 +86,7 @@ This folder contains the APB4 Completer to TL-UL Manager bridge specification, s
 | `Makefile` | Commands for rule checks, lint, and simulation |
 | `design_process_log.md` | Design decisions and development history |
 
-Run `make verify` in the repository root for both simulation configurations; it needs only GNU make, a POSIX shell (Linux, MSYS2 or Git Bash) and Icarus Verilog. Run `make all` to add the rule check and lint, and `make help` for every target and option. Generated binaries go to `build/` and are excluded by `.gitignore`.
+Run `make verify` in the repository root for the three simulation configurations; it needs only GNU make, a POSIX shell (Linux, MSYS2 or Git Bash) and Icarus Verilog. Run `make all` to add the rule check and lint, and `make help` for every target and option. Generated binaries go to `build/` and are excluded by `.gitignore`.
 
 The RTL rule-check/lint scripts and protocol reference text are kept in the sibling `VLSIT_CODEX_CLAUDE_SKILLS` repository and are referenced with relative paths; they are not duplicated here. Keep both repositories side by side for the reference links to resolve. The Makefile looks for the scripts there and then in `~/.claude/skills`; for another place, run `make all SKILL=<folder of vlsit_rtl_check.py>`.
 
@@ -105,6 +105,6 @@ Thư mục này chứa đặc tả, RTL có thể tổng hợp và môi trườn
 | `Makefile` | Lệnh kiểm tra rule, lint và mô phỏng |
 | `design_process_log.md` | Nhật ký quyết định và quá trình phát triển |
 
-Chạy `make verify` ở thư mục gốc để mô phỏng hai cấu hình; chỉ cần GNU make, POSIX shell (Linux, MSYS2 hoặc Git Bash) và Icarus Verilog. `make all` chạy thêm rule check và lint, `make help` liệt kê mọi target và tùy chọn. Binary được tạo trong `build/` và loại khỏi Git bằng `.gitignore`.
+Chạy `make verify` ở thư mục gốc để mô phỏng ba cấu hình; chỉ cần GNU make, POSIX shell (Linux, MSYS2 hoặc Git Bash) và Icarus Verilog. `make all` chạy thêm rule check và lint, `make help` liệt kê mọi target và tùy chọn. Binary được tạo trong `build/` và loại khỏi Git bằng `.gitignore`.
 
 Script rule-check/lint và tài liệu protocol nằm trong repository bên cạnh `VLSIT_CODEX_CLAUDE_SKILLS`; thư mục này tham chiếu chúng bằng đường dẫn tương đối, không sao chép trùng. Để liên kết tài liệu hoạt động, giữ hai repository cạnh nhau. Makefile tìm script ở đó rồi ở `~/.claude/skills`; nếu script nằm chỗ khác, chạy `make all SKILL=<thư mục chứa vlsit_rtl_check.py>`.

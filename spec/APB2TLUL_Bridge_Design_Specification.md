@@ -162,6 +162,7 @@ Suggested ID areas: FUNC, IF, ERR, CLK, RESET, PARAM, PERF, RTL, VER, DFT.
 |---|---|---|---|---|---|
 | CFG-BASE | FEAT-001 to FEAT-005 | None | APB4 32-bit data, TL-UL 32-bit data, PARA_ADDR_W = 32, PARA_SRC_W = 8 | Default delivery | All tests |
 | CFG-NARROW | FEAT-001 to FEAT-005 | None | PARA_ADDR_W = 16, PARA_SRC_W = 1, PARA_SRC_ID = 1 | Small address space and non-zero source ID | TEST-014, TEST-002, TEST-008 |
+| CFG-WIDE | FEAT-001 to FEAT-005 | None | PARA_SRC_ID = 90, PARA_A_USER_W = 16, PARA_D_SINK_W = 4, PARA_D_USER_W = 32 | Wide user and sink ports | TEST-003, TEST-008, TEST-010 |
 
 The data width is fixed at 32 bits; there is no data-width parameter (DEC-011). Values of PARA_ADDR_W outside 16 to 32 are illegal (section 8).
 
@@ -359,6 +360,7 @@ parameter logic [31:0] PARA_ADDR_W = 32'd32,
 |---|---|---|---|---|
 | CFG-BASE | Defaults | FEAT-001 to FEAT-005 | m_apb_tlul_bridge with two children | Elaborates and lints clean; synthesizes without memories |
 | CFG-NARROW | PARA_ADDR_W = 16, PARA_SRC_W = 1, PARA_SRC_ID = 1 | Same | Same | Same targets |
+| CFG-WIDE | PARA_SRC_ID = 90, PARA_A_USER_W = 16, PARA_D_SINK_W = 4, PARA_D_USER_W = 32 | Same | Same | Elaborates and simulates; checks the width-only parameters |
 
 The module m_tlul_if also holds three constants that are not parameters and cannot be overridden: LPARA_A_SIZE = 2 (request size code, 4 bytes), LPARA_A_MASK = 4'b1111 (all byte lanes) and LPARA_D_ACK_DATA = 1 (d_opcode of AccessAckData). They only give names to the constant fields of section 6.2.
 
@@ -544,7 +546,7 @@ State is owned by `m_apb_if` and `m_tlul_if`. `m_apb_if` has no TL-UL port and `
 
 ### 15.1 Scope and strategy
 
-Block-level simulation with directed tests and constrained-random traffic (decision of 2026-10-18). The environment has an APB Requester model that drives legal and illegal requests and varies the idle time between transfers, and a TL-UL device model that delays a_ready and d_valid, answers in the acceptance cycle, injects d_error and wrong opcode, sends responses with a foreign source before the real response, and sends orphan responses. The APB protocol checker and the TL-UL protocol checker of REF-005 are bound at the ports. A scoreboard compares each TL-UL request and each APB completion with the APB transfer that caused it. Each run records its seed. Formal proof is not part of this plan (decision of 2026-10-18). The acceptance criterion is that every requirement in section 3 is covered by at least one passing test and that all coverage bins of 15.3 are hit.
+Block-level simulation with directed tests and constrained-random traffic (decision of 2026-10-18). The environment has an APB Requester model that drives legal and illegal requests and varies the idle time between transfers, and a TL-UL device model that delays a_ready and d_valid, answers in the acceptance cycle, injects d_error and wrong opcode, sends responses with a foreign source before the real response, and sends orphan responses with a foreign and with the right source. It drives random values on the inputs that the bridge ignores (PPROT, d_param, d_size, d_sink, d_user). The APB protocol checker and the TL-UL protocol checker of REF-005 are bound at the ports. A scoreboard compares each TL-UL request and each APB completion with the APB transfer that caused it. Each run records its seed. Formal proof is not part of this plan (decision of 2026-10-18). The acceptance criterion is that every requirement in section 3 is covered by at least one passing test and that all coverage bins of 15.3 are hit.
 
 ### 15.2 Requirement-based test plan
 
@@ -557,9 +559,9 @@ Block-level simulation with directed tests and constrained-random traffic (decis
 | TEST-005 | REQ-ERR-002, REQ-PERF-003 | Reads and writes with PADDR[1:0] = 2'b01, 2'b10, 2'b11 | Same as TEST-004 | Directed | CFG-BASE |
 | TEST-006 | REQ-FUNC-001, REQ-FUNC-003, REQ-FUNC-006, REQ-PERF-001 | Read with random data, PSTRB = 4'b0000 and also non-zero (ignored) | Get; PRDATA equals d_data; 3 Access cycles | Directed and random | CFG-BASE |
 | TEST-007 | REQ-ERR-003, REQ-FUNC-006 | Response with d_error = 1 on a read and on a write | PSLVERR = 1; PRDATA = 0 | Directed | CFG-BASE |
-| TEST-008 | REQ-ERR-004, REQ-ERR-005 | Wrong d_opcode; and a response with a foreign d_source, in the acceptance cycle and while waiting, before the real response (CFG-NARROW uses PARA_SRC_ID = 1) | Wrong d_opcode: PSLVERR = 1, PRDATA = 0. Foreign d_source: no completion; the transfer then completes with the data of its own response and PSLVERR = 0 | Directed | CFG-BASE, CFG-NARROW |
+| TEST-008 | REQ-ERR-004, REQ-ERR-005 | Every wrong d_opcode (7 values); and a response with every foreign d_source (2^PARA_SRC_W - 1 values), in the acceptance cycle and while waiting, before the real response (CFG-NARROW uses PARA_SRC_ID = 1) | Wrong d_opcode: PSLVERR = 1, PRDATA = 0. Foreign d_source: no completion; the transfer then completes with the data of its own response and PSLVERR = 0 | Directed | CFG-BASE, CFG-NARROW, CFG-WIDE |
 | TEST-009 | REQ-FUNC-005 | Random delays on a_ready (0 to 8 cycles) | Channel A stable while valid and not ready; request accepted once | Constrained random | CFG-BASE |
-| TEST-010 | REQ-FUNC-007 | d_valid pulses while idle, before acceptance, and after the response | Orphans discarded; no APB effect; next transfer correct | Directed and random | CFG-BASE |
+| TEST-010 | REQ-FUNC-007 | d_valid pulses while idle, before acceptance, and after the response, with a foreign and with the right d_source | Orphans discarded; no APB effect; next transfer correct | Directed and random | CFG-BASE, CFG-NARROW, CFG-WIDE |
 | TEST-011 | REQ-PERF-002 | Response in the acceptance cycle | 2 Access cycles | Directed | CFG-BASE |
 | TEST-012 | REQ-RESET-002 | Reset during A1, A2 and A3 | Both FSMs idle after release; no completion for the abandoned transfer | Directed | CFG-BASE |
 | TEST-013 | REQ-FUNC-004, REQ-PERF-003 | Back-to-back transfers of all kinds with random idle gaps | One outstanding request; intervals as in 10.4 | Constrained random | CFG-BASE |

@@ -2,7 +2,7 @@
 // -----------------------------------------------------------------------------------------------
 // Self-checking testbench of m_apb_tlul_bridge (APB4 completer to TL-UL host).
 //
-// Run it with the Makefile of the folder above:  make sim  or  make sim-narrow
+// Run it with the Makefile of the folder above:  make verify
 // It ends with $fatal (non-zero exit status) when any check fails, so it can be used in CI.
 //
 // What it models
@@ -10,7 +10,9 @@
 //     (back-to-back transfers where only PENABLE changes);
 //   * a TL-UL device with a 64-word memory, a programmable a_ready back pressure (a_wait),
 //     a programmable response delay (resp_delay, 0 = answer in the cycle of acceptance), fault
-//     injection (d_error, wrong d_opcode), foreign d_source responses and orphan responses.
+//     injection (d_error, every wrong d_opcode), responses with every foreign d_source, and orphan
+//     responses with a foreign and with the right d_source;
+//   * random values on the inputs that the bridge must ignore (PPROT, d_param, d_size, d_sink, d_user).
 // What it checks
 //   * every APB completion: number of Access cycles, PSLVERR, PRDATA (0 on error), read data;
 //   * every TL-UL request: opcode, address and data, and that an illegal APB request issues no
@@ -19,13 +21,17 @@
 //     channel A stable while a_valid is high and a_ready is low, constant fields (param, size, mask,
 //     source, user), one outstanding request, reset values, no X after reset.
 // Plusargs: +SEED=<n> (random seed, default 1), +N=<n> (random transfers, default 400).
-// Parameters (override with iverilog -P): PARA_ADDR_W, PARA_SRC_W, PARA_SRC_ID.
+// Parameters (override with iverilog -P): PARA_ADDR_W, PARA_SRC_W, PARA_SRC_ID,
+// PARA_A_USER_W, PARA_D_SINK_W, PARA_D_USER_W.
 // Expected Access cycles of a legal transfer: 2 + a_wait + resp_delay; of an illegal one: 1.
 // -----------------------------------------------------------------------------------------------
 module tb_apb_tlul_bridge #(
   parameter PARA_ADDR_W = 32,
   parameter PARA_SRC_W  = 8,
-  parameter PARA_SRC_ID = 0
+  parameter PARA_SRC_ID = 0,
+  parameter PARA_A_USER_W = 1,
+  parameter PARA_D_SINK_W = 1,
+  parameter PARA_D_USER_W = 1
 );
 
   localparam NWORDS = 64;
@@ -40,6 +46,7 @@ module tb_apb_tlul_bridge #(
   reg [PARA_ADDR_W-1:0] paddr = 0;
   reg [3:0] pstrb = 4'h0;
   reg [31:0] pwdata = 32'h0;
+  reg [2:0] pprot = 3'b000;
   wire pready, pslverr;
   wire [31:0] prdata;
 
@@ -50,12 +57,18 @@ module tb_apb_tlul_bridge #(
   wire [PARA_ADDR_W-1:0] a_address;
   wire [3:0] a_mask;
   wire [31:0] a_data, d_data;
-  wire [0:0] a_user;
+  wire [PARA_A_USER_W-1:0] a_user;
+  wire [2:0] d_param;
+  wire [1:0] d_size;
+  reg [31:0] side = 32'h0;   // random source of the inputs that the bridge ignores
 
   m_apb_tlul_bridge #(
     .PARA_ADDR_W (PARA_ADDR_W),
     .PARA_SRC_W  (PARA_SRC_W),
-    .PARA_SRC_ID (PARA_SRC_ID)
+    .PARA_SRC_ID (PARA_SRC_ID),
+    .PARA_A_USER_W (PARA_A_USER_W),
+    .PARA_D_SINK_W (PARA_D_SINK_W),
+    .PARA_D_USER_W (PARA_D_USER_W)
   ) dut (
     .i_clk_core       (clk),
     .i_rst_n_core     (rst_n),
@@ -66,16 +79,16 @@ module tb_apb_tlul_bridge #(
     .i_tlul_d_valid   (d_valid),
     .i_tlul_d_error   (d_error),
     .i_apb_paddr      (paddr),
-    .i_apb_pprot      (3'b000),
+    .i_apb_pprot      (pprot),
     .i_apb_pstrb      (pstrb),
     .i_apb_pwdata     (pwdata),
     .i_tlul_d_opcode  (d_opcode),
-    .i_tlul_d_param   (3'b000),
-    .i_tlul_d_size    (2'b10),
+    .i_tlul_d_param   (d_param),
+    .i_tlul_d_size    (d_size),
     .i_tlul_d_source  (d_source),
-    .i_tlul_d_sink    (1'b0),
+    .i_tlul_d_sink    (side[31 -: PARA_D_SINK_W]),
     .i_tlul_d_data    (d_data),
-    .i_tlul_d_user    (1'b0),
+    .i_tlul_d_user    (side[PARA_D_USER_W-1:0]),
     .o_apb_pready     (pready),
     .o_apb_pslverr    (pslverr),
     .o_tlul_a_valid   (a_valid),
@@ -92,7 +105,7 @@ module tb_apb_tlul_bridge #(
   );
 
   // ------------------------------------------------------------------ protocol assertions
-  // 36 assertions on the APB and TL-UL ports (see apb_tlul_protocol_assertions.sv). The three masks
+  // 36 assertions on the APB and TL-UL ports (see apb_tlul_protocol_assertions.sv). The four masks
   // switch off the checks that the test itself violates on purpose.
   reg chk_pstrb_rd = 1'b1;              // 0 while a read is driven with a non-zero PSTRB
   integer fails = 0;
@@ -111,8 +124,14 @@ module tb_apb_tlul_bridge #(
   reg dev_bad_op = 1'b0;     // answer with the wrong d_opcode
   reg dev_bad_src = 1'b0;    // send one response with a foreign d_source, the real one a cycle later
   reg [PARA_SRC_W-1:0] bad_mask = 1;   // bits of the foreign d_source that differ, never 0
-  integer src_seed = 1;
+  reg [2:0] op_mask = 3'b001;          // bits of the wrong d_opcode that differ, never 0
+  integer dir_mask = 0;                // not 0: use this mask instead of a random one
+  reg bad_side = 1'b0;                 // random d_param and d_size on valid responses
+  integer src_seed = 1;                // seeds apart from the main sequence
+  integer side_seed = 2;
   reg orph = 1'b0;           // d_valid without a request (orphan response)
+  reg orph_own = 1'b0;       // the orphan has the right d_source and no error
+  reg orph_rd = 1'b1;        // its d_opcode: 1 = AccessAckData, 0 = AccessAck
   integer orph_cnt = 0;
 
   reg [31:0] mem [0:NWORDS-1];
@@ -136,9 +155,14 @@ module tb_apb_tlul_bridge #(
 
   // The foreign response has d_error = 0 and the expected opcode, so only d_source tells it apart.
   assign d_valid  = real_resp | foreign | orph;
-  assign d_opcode = (real_resp | foreign) ? ((cur_rd ^ dev_bad_op) ? 3'b001 : 3'b000) : 3'b001;
-  assign d_source = real_resp ? SRC : foreign ? (SRC ^ bad_mask) : (SRC ^ 1'b1);
-  assign d_error  = real_resp ? dev_err : ~foreign;
+  wire [2:0] exp_op = cur_rd ? 3'b001 : 3'b000;
+  assign d_opcode = real_resp ? (dev_bad_op ? (exp_op ^ op_mask) : exp_op) :
+                    foreign   ? exp_op : {2'b00, orph_rd | ~orph_own};
+  assign d_source = real_resp ? SRC : foreign ? (SRC ^ bad_mask) : orph_own ? SRC : (SRC ^ 1'b1);
+  assign d_error  = real_resp ? dev_err : ~(foreign | orph_own);
+  assign d_param  = (d_valid & ~bad_side) ? 3'b000 : side[18:16];
+  assign d_size   = (d_valid & ~bad_side) ? 2'b10 : side[20:19];
+  always @(negedge clk) side = $random(side_seed);
   assign d_data   = !real_resp ? 32'hBAD0BAD0 :
                     dev_err    ? 32'hDEADBEEF :
                     cur_rd     ? mem[cur_addr[7:2]] : 32'h0;
@@ -191,16 +215,17 @@ module tb_apb_tlul_bridge #(
   apb_tlul_protocol_assertions #(
     .PARA_ADDR_W (PARA_ADDR_W),
     .PARA_SRC_W  (PARA_SRC_W),
-    .PARA_SRC_ID (PARA_SRC_ID)
+    .PARA_SRC_ID (PARA_SRC_ID),
+    .PARA_A_USER_W (PARA_A_USER_W)
   ) chk (
     .clk (clk), .rst_n (rst_n),
     .psel (psel), .penable (penable), .pwrite (pwrite), .paddr (paddr), .pstrb (pstrb), .pwdata (pwdata),
     .pready (pready), .pslverr (pslverr), .prdata (prdata),
     .a_valid (a_valid), .a_ready (a_ready), .a_opcode (a_opcode), .a_param (a_param), .a_size (a_size),
     .a_source (a_source), .a_address (a_address), .a_mask (a_mask), .a_data (a_data), .a_user (a_user),
-    .d_valid (d_valid), .d_ready (d_ready), .d_opcode (d_opcode), .d_param (3'b000), .d_size (2'b10),
+    .d_valid (d_valid), .d_ready (d_ready), .d_opcode (d_opcode), .d_param (d_param), .d_size (d_size),
     .d_source (d_source), .d_data (d_data), .d_error (d_error),
-    .i_tb_orphan (orph), .i_tb_fault (tb_fault), .i_chk_pstrb_rd (chk_pstrb_rd)
+    .i_tb_orphan (orph), .i_tb_fault (tb_fault), .i_tb_side (bad_side), .i_chk_pstrb_rd (chk_pstrb_rd)
   );
 
   // ------------------------------------------------------------------ monitors
@@ -224,7 +249,7 @@ module tb_apb_tlul_bridge #(
       if (a_size !== 2'b10)           fail("a_size is not 2");
       if (a_mask !== 4'hF)            fail("a_mask is not 4'b1111");
       if (a_source !== SRC)           fail("a_source is not PARA_SRC_ID");
-      if (a_user !== 1'b0)            fail("a_user is not 0");
+      if (a_user !== {PARA_A_USER_W{1'b0}})            fail("a_user is not 0");
       if (a_opcode[1:0] !== 2'b00)    fail("a_opcode[1:0] is not 0");
       if (a_address[1:0] !== 2'b00)   fail("a_address[1:0] is not 0");
     end
@@ -283,8 +308,12 @@ module tb_apb_tlul_bridge #(
       legal      = (addr[1:0] == 2'b00) && (!wr || strb == 4'hF);
       exp_err    = !legal || dev_err || dev_bad_op;
       exp_cycles = legal ? (2 + a_wait + resp_delay + dev_bad_src) : 1;
-      bad_mask   = $random(src_seed);
+      bad_mask   = (dir_mask != 0) ? dir_mask : $random(src_seed);
       if (bad_mask == 0) bad_mask = 1;
+      op_mask    = (dir_mask != 0) ? dir_mask : $random(src_seed);
+      if (op_mask == 0) op_mask = 3'b001;
+      bad_side   = $random(src_seed);
+      pprot      = $random(src_seed);
       req0 = req_count;
       psel = 1'b1; penable = 1'b0; pwrite = wr; paddr = addr; pstrb = strb; pwdata = wdata;
       @(posedge clk); #1;
@@ -424,16 +453,34 @@ module tb_apb_tlul_bridge #(
           xfer(1'b1, addr_t, 4'hF, data_t, 1'b0);
           xfer(1'b0, addr_t, 4'h0, 32'h0, 1'b0);
         end
+    // every wrong d_opcode and every foreign d_source, read and write
+    for (k = 1; k < 8; k = k + 1)
+      for (r = 0; r < 2; r = r + 1) begin
+        cfg(0, r); dev_bad_op = 1'b1; dir_mask = k;
+        rand_addr; data_t = $random(seed);
+        xfer(1'b1, addr_t, 4'hF, data_t, 1'b0);
+        xfer(1'b0, addr_t, 4'h0, 32'h0, 1'b0);
+      end
+    for (k = 1; k < (1 << PARA_SRC_W); k = k + 1) begin
+      cfg(0, k[0]); dev_bad_src = 1'b1; dir_mask = k;
+      rand_addr; data_t = $random(seed);
+      xfer(1'b1, addr_t, 4'hF, data_t, 1'b0);
+      xfer(1'b0, addr_t, 4'h0, 32'h0, 1'b0);
+    end
+    dir_mask = 0;
     cfg(0, 1);
 
-    // ---- T5: orphan responses must not disturb anything
+    // ---- T5: orphan responses must not disturb anything. mode 0: foreign source with d_error;
+    //      mode 1 and 2: the right source, no error, with the d_opcode of a read and of a write
     $display("T5: orphan responses");
+    for (mode = 0; mode < 3; mode = mode + 1) begin
+    orph_own = (mode != 0); orph_rd = (mode != 2);
     cfg(0, 1);
     for (k = 1; k <= 8; k = k + 1) begin
       if (k != 2) begin                       // k = 2 is the acceptance cycle, a legal response time
         arm_orph(k);
         rand_addr;
-        xfer(1'b0, addr_t, 4'h0, 32'h0, 1'b0);
+        xfer((mode == 2), addr_t, (mode == 2) ? 4'hF : 4'h0, 32'h600D0000 | k, 1'b0);
         idle(2);
       end
     end
@@ -441,7 +488,7 @@ module tb_apb_tlul_bridge #(
     for (k = 1; k <= 4; k = k + 1) begin      // Setup, and three stalled cycles of channel A
       arm_orph(k);
       rand_addr;
-      xfer(1'b0, addr_t, 4'h0, 32'h0, 1'b0);
+      xfer((mode == 2), addr_t, (mode == 2) ? 4'hF : 4'h0, 32'h600E0000 | k, 1'b0);
       idle(2);
     end
     cfg(0, 1);
@@ -449,6 +496,7 @@ module tb_apb_tlul_bridge #(
       arm_orph(1);
       idle(2);
       if (pready !== 1'b0 || a_valid !== 1'b0) fail("an orphan response changed an output");
+    end
     end
 
     // ---- T6: back-to-back with PSEL held and with gaps, every ordered pair of transfer kinds
@@ -501,6 +549,10 @@ module tb_apb_tlul_bridge #(
       cfg(rnd(4), rnd(4));
       rand_addr; data_t = $random(seed);
       kind = rnd(100);
+      if (kind < 65 && a_wait != 0 && rnd(4) == 0) begin   // orphan before the acceptance
+        orph_own = 1'b1; orph_rd = rnd(2);
+        arm_orph(1 + rnd(a_wait + 1));
+      end
       if (kind < 35) begin
         xfer(1'b1, addr_t, 4'hF, data_t, rnd(2));
       end else if (kind < 65) begin

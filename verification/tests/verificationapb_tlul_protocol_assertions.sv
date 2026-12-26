@@ -21,17 +21,20 @@
 //   CROSS: the relation between an APB transfer and its TL-UL request and response.
 //
 // Some rules bind the requester or the device, not the bridge; they check that the testbench
-// stimulus is legal. The testbench masks three of them on purpose (inputs i_tb_*):
+// stimulus is legal. The testbench masks four of them on purpose (inputs i_tb_*):
 //   i_tb_orphan   : an orphan response is injected, so respMustHaveReq is not checked in that cycle;
 //   i_tb_fault    : a wrong d_opcode or d_source is injected, so respOpcode and the source match are
 //                   not checked, while the bridge must still report PSLVERR for the opcode and
 //                   discard the foreign source (CROSS-01 stays on);
+//   i_tb_side     : random d_size and d_param are driven, so TL-13 is not checked; the bridge must
+//                   ignore both (DEC-006);
 //   i_chk_pstrb_rd: 0 while a read is driven with a non-zero PSTRB to test that the bridge ignores it.
 // -----------------------------------------------------------------------------------------------
 module apb_tlul_protocol_assertions #(
   parameter PARA_ADDR_W = 32,
   parameter PARA_SRC_W  = 8,
   parameter PARA_SRC_ID = 0,
+  parameter PARA_A_USER_W = 1,
   parameter MAX_WAIT    = 100     // longest legal wait in the Access phase for the models of the testbench
 ) (
   input wire clk,
@@ -56,7 +59,7 @@ module apb_tlul_protocol_assertions #(
   input wire [PARA_ADDR_W-1:0] a_address,
   input wire [3:0] a_mask,
   input wire [31:0] a_data,
-  input wire [0:0] a_user,
+  input wire [PARA_A_USER_W-1:0] a_user,
   // TL-UL channel D
   input wire d_valid,
   input wire d_ready,
@@ -69,6 +72,7 @@ module apb_tlul_protocol_assertions #(
   // testbench masks
   input wire i_tb_orphan,
   input wire i_tb_fault,
+  input wire i_tb_side,
   input wire i_chk_pstrb_rd
 );
 
@@ -236,7 +240,7 @@ module apb_tlul_protocol_assertions #(
       chk(23, resp & ~i_tb_orphan, pending | fire);
       chk(24, resp_real & ~i_tb_fault, d_opcode === (cur_rd ? 3'b001 : 3'b000));
       chk(25, resp & (pending | fire) & ~i_tb_fault, d_source === cur_src);
-      chk(26, resp_real, (d_size === cur_size) && (d_param === 3'b000));
+      chk(26, resp_real & ~i_tb_side, (d_size === cur_size) && (d_param === 3'b000));
       chk(27, d_valid, ((^{d_opcode, d_size, d_source, d_error}) !== 1'bx) &&
                        ((d_opcode != 3'b001) || d_error || ((^d_data) !== 1'bx)));
 
@@ -245,7 +249,7 @@ module apb_tlul_protocol_assertions #(
       chk(29, a_valid & ~av_q, setup_q);
       chk(30, a_valid, a_source === SRC);
       chk(31, a_valid, (a_size === 2'b10) && (a_mask === 4'hF) &&
-                       ((a_opcode === 3'b000) || (a_opcode === 3'b100)) && (a_user === 1'b0));
+                       ((a_opcode === 3'b000) || (a_opcode === 3'b100)) && (a_user === {PARA_A_USER_W{1'b0}}));
 
       // ============================== CROSS ==============================
       chk(33, x_valid, pready && (pslverr === x_err) && (prdata === x_data));

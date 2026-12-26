@@ -1,0 +1,26 @@
+BUG-013 results, 2026-12-26. Old testbench = commit dfd2f03. All runs: Icarus Verilog.
+
+Present RTL with the new testbench
+  def_1: TB PASS: apb_tlul_bridge, 994 TL-UL requests, 36 protocol assertions, ADDR_W=32 SRC_W=8 SRC_ID=0
+  nar_1: TB PASS: apb_tlul_bridge, 496 TL-UL requests, 36 protocol assertions, ADDR_W=16 SRC_W=1 SRC_ID=1
+  wid_1: TB PASS: apb_tlul_bridge, 994 TL-UL requests, 36 protocol assertions, ADDR_W=32 SRC_W=8 SRC_ID=90
+  def_7: TB PASS: apb_tlul_bridge, 2292 TL-UL requests, 36 protocol assertions, ADDR_W=32 SRC_W=8 SRC_ID=0
+  nar_7: TB PASS: apb_tlul_bridge, 1781 TL-UL requests, 36 protocol assertions, ADDR_W=16 SRC_W=1 SRC_ID=1
+  wid_7: TB PASS: apb_tlul_bridge, 2292 TL-UL requests, 36 protocol assertions, ADDR_W=32 SRC_W=8 SRC_ID=90
+  (name = configuration and seed; seed 1 with 400, seed 7 with 2000 random transfers)
+
+Faulty copies of the RTL, seed 1, 400 transfers: old testbench / new, default / new, CFG-WIDE
+  op_1bit     only bit 0 of d_opcode compared            missed / detected / detected
+  op_2bit     only bits 1:0 of d_opcode compared         missed / detected / detected
+  src_no3     bit 3 of d_source not compared             detected / detected / detected
+  src_no7     bit 7 of d_source not compared             missed / detected / detected
+  orph_req    response taken before a_ready              missed / detected / detected
+  use_dsize   d_size other than 2 gives an error         missed / detected / detected
+  use_dparam  d_param[2] gives an error                  missed / detected / detected
+  use_dsink   top bit of d_sink gives an error           missed / detected / detected
+  use_duser   top bit of d_user gives an error           missed / detected / detected
+  use_pprot   PSEL ignored when PPROT[1] = 1             missed / detected / detected
+  auser_top   top bit of a wide a_user is 1              missed / missed / detected
+A twelfth copy, src_low7, was dropped: its expression was equal to the original RTL.
+
+make -j3 all in a clean copy: ALL CHECKS PASSED
