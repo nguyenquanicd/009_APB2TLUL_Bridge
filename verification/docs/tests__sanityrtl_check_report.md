@@ -13,7 +13,7 @@ Files: m_apb_if.sv, m_apb_tlul_bridge.sv, m_ctrl_sync.sv, m_tlul_if.sv, m_tlul_i
 | WARN | NAM-08 | m_tlul_if.sv:66 | port 'i_tlul_d_error' spells out 'error'; NAM-08 writes 'err' |
 | WARN | NAM-08 | m_tlul_if.sv:68 | port 'i_tlul_d_source' spells out 'source'; NAM-08 writes 'src' |
 | WARN | R-068 | VLSIT_CELL_SYNC_2FF_RN.sv:18 | module `VLSIT_CELL_SYNC_2FF_RN` is a cell model (rule R-068): library pin names are exempt from ordinary naming checks and need manual confirmation; a real design uses the cell of the synthesis library |
-| WARN | R-100 | m_tlul_if.sv:231 | 'reg_d_ready' is set to 1 outside reset but never cleared: a set-only register. A pulse needs a per-clock default of 0 before the conditional set; a sticky flag needs the clear condition of the specification; only a flag that the specification clears by reset alone may stay, with that clause named in the report (R-100, R-013) |
+| WARN | R-100 | m_tlul_if.sv:233 | 'reg_d_ready' is set to 1 outside reset but never cleared: a set-only register. A pulse needs a per-clock default of 0 before the conditional set; a sticky flag needs the clear condition of the specification; only a flag that the specification clears by reset alone may stay, with that clause named in the report (R-100, R-013) |
 
 Rules failed: none
 Rules warned: NAM-08, R-068, R-100

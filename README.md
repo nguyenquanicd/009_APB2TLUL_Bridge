@@ -17,7 +17,7 @@ Makefile                  All checks, see `make help`
 spec/                     Specification, figures, bug summary, process log
 rtl/                      Synthesizable RTL and filelist.f
 lint/                     Reasons of the remaining rule-check warnings
-sdc/                      Template of the timing constraints (example numbers)
+sdc/                      Template of the timing constraints (600 MHz clock, assumed I/O delays)
 research/                 Research record of reference IPs
 review/                   Review reports of 2026-12-26 and their evidence
 bug_report/, bug_fix/     Bugs and the evidence of each fix
@@ -43,7 +43,7 @@ Makefile                  Mọi kiểm tra, xem `make help`
 spec/                     Đặc tả, hình, tổng hợp bug, nhật ký
 rtl/                      RTL tổng hợp được và filelist.f
 lint/                     Lý do của các cảnh báo rule còn lại
-sdc/                      Mẫu ràng buộc timing (số liệu ví dụ)
+sdc/                      Mẫu ràng buộc timing (clock 600 MHz, độ trễ I/O giả định)
 research/                 Nhật ký nghiên cứu IP tham khảo
 review/                   Báo cáo review 2026-12-26 và bằng chứng
 bug_report/, bug_fix/     Danh sách bug và bằng chứng của từng bản sửa

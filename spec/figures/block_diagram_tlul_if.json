@@ -231,10 +231,10 @@
     },
     {
       "id": "LOAD",
-      "name": "Load enable and next state",
+      "name": "Load enable and present state",
       "category": "control",
       "active": "TL-UL FSM -> channel A registers",
-      "signals": "w_load, w_fsm_tlul_nxt_state"
+      "signals": "w_load, reg_fsm_tlul_current_state"
     },
     {
       "id": "STATE",

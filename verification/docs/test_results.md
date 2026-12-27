@@ -1,6 +1,6 @@
 # Test results of m_apb_tlul_bridge
 
-Written by `make results` on 2026-12-26; do not edit by hand. Overall: **PASS**.
+Written by `make results` on 2026-12-27; do not edit by hand. Overall: **PASS**.
 
 Not run, because no tool or library was available: synthesis with a cell library, static timing analysis, a sign-off CDC or RDC tool, gate-level simulation and formal proof.
 
@@ -21,7 +21,7 @@ Not run, because no tool or library was available: synthesis with a cell library
 | Simulation, intg_narrow | `make sim-intg-narrow SEED=7 N=2000` | TB PASS: apb_tlul_bridge, 2273 TL-UL requests, 39 protocol assertions, 91 coverage bins, ADDR_W=16 SRC_W=8 SRC_ID=0 INTG_EN=1 PPROT_CHK=3 |
 | Parameter test (TEST-014) | `make param` | PARAM TEST PASS: 38 of 38 cases |
 | Structure check (TEST-016 to TEST-018) | `make struct` | STRUCTURE CHECK PASS: 5 of 5 configurations |
-| Mutation run (TEST-022) | `make mutation` | MUTATION RUN PASS: 42 faulty copies, 0 unexpected result(s) |
+| Mutation run (TEST-022) | `make mutation` | MUTATION RUN PASS: 43 faulty copies, 0 unexpected result(s) |
 
 ## Tools
 
@@ -40,7 +40,7 @@ Not run, because no tool or library was available: synthesis with a cell library
 | rtl/m_ctrl_sync.sv | 8a9247de14f4ea099ad279b294c0eb656a688a229fae19046c402d27d0cff13b |
 | rtl/m_tlul_intg_gen.sv | af772b188a41b5dbf580cce3b4b4d3af92190be44e34b4fb4346c62876693ae0 |
 | rtl/m_apb_if.sv | a4911242306c9aee9bfee5f230bf937bdb28691566ac20ccd462d44acd8b5370 |
-| rtl/m_tlul_if.sv | bc4a285898a6b0dfd01b074613f0e6c118a3ac6236441280ab8be5fb3bf6e1bf |
+| rtl/m_tlul_if.sv | ceaee8c6f880bc987770478027028dd9f4ef918a36c23532633adc4418006b09 |
 | rtl/m_apb_tlul_bridge.sv | 4f2b1a570f16fa3c22c3eccfb33aa83825567341ecbc6b11174cb144a7a0188b |
 | verification/tests/verificationapb_tlul_protocol_assertions.sv | 364d6cc62c9083e723d03fad6e4a23ed7c113e1bbebc9790d0ddbfa10dd857c3 |
 | verification/env/apb_tlul_param_chk.sv | cf312ecdf678dc3ff7f952c26a2618f0da919a359fbb5269643ed3dcffb7f656 |
@@ -145,6 +145,7 @@ same_cycle_lost      base         detected
 rdata_on_error       base         detected
 a_source_zero        wide         detected
 a_valid_drops        base         detected
+a_valid_stays        base         detected
 d_ready_low          base         detected
 a_user_one           base         detected
 a_user_top_bit       wide         detected

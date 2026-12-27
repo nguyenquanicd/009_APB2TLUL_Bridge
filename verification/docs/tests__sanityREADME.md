@@ -11,7 +11,7 @@
 | `sim_base.log`, `sim_narrow.log`, `sim_wide.log`, `sim_intg.log`, `sim_intg_narrow.log` | `make verify` | Testbench, 39 assertions with hit counts, coverage bins / testbench, assertion, coverage |
 | `param.log` | `make param` | 7 legal and 12 illegal parameter sets, with two tools / tham số hợp lệ và không hợp lệ |
 | `struct.log` | `make struct` | Netlist checks: clock, reset, outputs from flip-flops, 2-FF synchronizer, no latch / kiểm cấu trúc netlist |
-| `mutation.log` | `make mutation` | 42 faulty copies of the RTL, listed in `verification/tests/run_mutation.py` / 42 bản RTL cố ý sai |
+| `mutation.log` | `make mutation` | 43 faulty copies of the RTL, listed in `verification/tests/run_mutation.py` / 43 bản RTL cố ý sai |
 
 **EN – Limits:** there is no formal proof, no UVM environment, no run of a sign-off CDC or RDC tool, no synthesis with a cell library and no timing analysis. The structure check is not a replacement for them.
 

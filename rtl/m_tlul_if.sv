@@ -204,9 +204,11 @@ module m_tlul_if #(
 
   // Channel A control and payload values: the request loads at the launch edge and then holds, so
   // channel A is stable while o_tlul_a_valid is high and i_tlul_a_ready is low. Every next value
-  // has its default first (COM-02), so no latch is inferred (COM-07).
+  // has its default first (COM-02), so no latch is inferred (COM-07). The valid is high exactly in
+  // ENUM_ST_REQ; it is calculated from the present state and not from the next state, because that
+  // keeps the critical path from the APB inputs short (DP-001).
   always_comb begin : p_com_chan_a
-    w_a_valid_nxt   = (w_fsm_tlul_nxt_state == ENUM_ST_REQ);
+    w_a_valid_nxt   = w_load | ((reg_fsm_tlul_current_state == ENUM_ST_REQ) & ~i_tlul_a_ready);
     w_a_rd_nxt      = reg_a_rd;
     w_a_addr_nxt = reg_a_addr;
     w_a_data_nxt    = reg_a_data;

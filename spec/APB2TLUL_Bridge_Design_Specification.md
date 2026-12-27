@@ -338,7 +338,7 @@ Signal types: a level is held until it is acknowledged or changed; the only puls
 
 | Domain | Clock port | Edge | Frequency range | Source | Relationship to other clocks | Gating policy |
 |---|---|---|---|---|---|---|
-| CLK-CORE | i_clk_core | Rising | Set by the SoC integrator (OI-004) | SoC clock controller | Single domain; the APB and TL-UL buses share it | No clock gating inside the IP |
+| CLK-CORE | i_clk_core | Rising | 600 MHz (FREQ-001) | SoC clock controller | Single domain; the APB and TL-UL buses share it | No clock gating inside the IP |
 
 ### 7.2 CDC and RDC
 
@@ -574,7 +574,7 @@ All errors reported to the APB side (ERR-001 to ERR-004 and ERR-007) give the sa
 | PERF-002 | Access-phase length, same-cycle response | 2 cycles (1 wait state) | Device responds in the acceptance cycle | Simulation TEST-011 | Hard (REQ-PERF-002) |
 | PERF-003 | Access-phase length, local error | 1 cycle (0 wait states) | Illegal strobe or address | Simulation TEST-004, TEST-005 | Hard (REQ-PERF-003) |
 | PERF-004 | Minimum transfer interval | 4 cycles normal, 3 same-cycle response, 2 local error; the same when i_apb_psel is held high | As above | Simulation TEST-013, TEST-019 | Hard |
-| PPA-001 | Maximum frequency | TBD-002 | Library, corner and voltage chosen by the integrator | STA with the SDC template of section 17.1 | Goal |
+| PPA-001 | Maximum frequency | At least 600 MHz (FREQ-001) | Library, corner and voltage chosen by the integrator (TBD-002) | STA with the SDC template of section 17.1; not run yet | Hard |
 | PPA-002 | Area | TBD-002 (105 flip-flops at PARA_ADDR_W = 32: 30 address, 32 write data, 32 read data, 9 control, 2 synchronizer; 14 more with PARA_INTG_EN = 1; counted by TEST-017) | Library chosen by the integrator | Cell area report | Goal |
 | PPA-003 | Dynamic and leakage power | TBD-002 | Activity and corner chosen by the integrator | Power analysis | Goal |
 
@@ -584,22 +584,22 @@ No timing closure is claimed from RTL alone. The early-launch choice puts the le
 
 | Target ID | Clock domain | Target frequency (period) | Hard / goal | Usable logic time per stage | Maximum combinational depth per register-to-register stage | Input and output logic budget | Technology basis | Source |
 |---|---|---|---|---|---|---|---|---|
-| FREQ-001 | CLK-CORE | 200 MHz (5.0 ns) | Goal | About 2.2 ns on the input paths: 5.0 ns minus 2.5 ns external delay, 0.25 ns uncertainty and 0.05 ns setup | 16 levels of two-input gates, also from an input port to a register | 50 percent of the period outside the IP for inputs, 60 percent for outputs, as in the SDC template | Independent of a technology: one level is one two-input gate, which allows about 0.14 ns per level with its wire. The setup time is an estimate | ASM-008 (proposed by the author) |
+| FREQ-001 | CLK-CORE | 600 MHz (1.667 ns) | Hard | About 0.70 ns on the input paths: 1.667 ns minus 0.833 ns external delay, 0.083 ns uncertainty and 0.05 ns setup | 10 levels of two-input gates, also from an input port to a register | 50 percent of the period outside the IP for inputs, 60 percent for outputs, as in the SDC template | No library chosen: 0.07 ns per level is assumed, with its wire and its share of the fan-out | Frequency: user, 2026-12-27. Budget and delay per level: ASM-008 |
 
-The target is an assumption, because no library, corner or SoC clock is known yet (OI-004, TBD-002). The bridge has almost no register-to-register logic; the input paths of 13.2 set the frequency.
+The clock is fixed by the user. The library and corner are still open (TBD-002), so the depth target rests on the assumed delay per level (ASM-008). The APB manager and the TL-UL device run at the same 600 MHz and must meet the external half of the budget. The bridge has almost no register-to-register logic; the input paths of 13.2 set the frequency.
 
 ### 13.2 Deep combinational paths and architecture decisions
 
-The depth is counted on the netlist of Yosys, mapped to two-input AND, OR, XOR and multiplexer cells, at PARA_ADDR_W = 32 and PARA_SRC_W = 8, for PARA_INTG_EN = 0 and 1. It shows the structure and is not a timing result; another mapping changes a value by about one level.
+The depth is counted on the netlist of Yosys with a delay-driven ABC mapping to two-input gates and multiplexers, at PARA_ADDR_W = 32 and PARA_SRC_W = 8; the larger value of PARA_INTG_EN = 0 and 1 is given. A mapping that is not delay-driven gives up to 12 levels (TEST-017), so synthesis must optimize these paths for speed. The count shows the structure and is not a timing result; no cell library was available.
 
 | Path ID | Block / function | Start register -> end register | Estimated depth (method) | Target | Decision | Latency or interface impact | Requirement |
 |---|---|---|---|---|---|---|---|
-| DP-001 | Setup detection, legality check and PPROT filter to the launch of the request | APB input ports -> reg_a_valid and both FSM state registers; a local error also goes to reg_pready, reg_pslverr and reg_prdata | 13 levels to reg_a_valid, 12 to the states, at most 11 to the response registers (Yosys netlist) | FREQ-001 | Meets the target. No register is added, because early launch saves one cycle per transfer (DEC-002) | None | REQ-PERF-001 |
-| DP-002 | Same check to the load enable of the channel A payload, 63 flip-flops, 77 with PARA_INTG_EN = 1 | APB input ports -> reg_a_addr, reg_a_data, reg_a_rd (enable) | 9 levels plus the fan-out tree (Yosys netlist) | FREQ-001 | Meets the target. The physical flow buffers or duplicates the enable | None | REQ-PERF-001 |
-| DP-003 | Response check: source and opcode compare, error, read data gating | TL-UL channel D input ports -> reg_prdata, reg_pslverr, reg_pready | 10 levels (Yosys netlist) | FREQ-001 | Meets the target | None | REQ-ERR-003, REQ-ERR-004 |
-| DP-004 | Integrity parity trees, PARA_INTG_EN = 1 | APB input ports -> reg_cmd_intg, reg_data_intg (data) | 6 levels (Yosys netlist) | FREQ-001 | Meets the target. The codes are calculated before the registers, so that the outputs stay flip-flop outputs | None | REQ-FUNC-009, REQ-IF-003 |
+| DP-001 | Setup detection, legality check and PPROT filter to the launch of the request | APB input ports -> reg_a_valid and both FSM state registers; a local error also goes to reg_pready, reg_pslverr and reg_prdata | 9 levels to the states, 7 to reg_a_valid, at most 8 to the response registers (Yosys netlist) | FREQ-001 | Meets the target with a faster structure: reg_a_valid is calculated from w_load and the present state, not from the next state, which had 11 levels | None: same cycles and ports | REQ-PERF-001 |
+| DP-002 | Same check to the load enable of the channel A payload, 63 flip-flops, 77 with PARA_INTG_EN = 1 | APB input ports -> reg_a_addr, reg_a_data, reg_a_rd (enable) | 6 levels plus the fan-out tree, estimated at 2 to 3 levels (Yosys netlist) | FREQ-001 | Meets the target with little margin. The physical flow buffers or duplicates the enable | None | REQ-PERF-001 |
+| DP-003 | Response check: source and opcode compare, error, read data gating | TL-UL channel D input ports -> reg_prdata, reg_pslverr, reg_pready | 8 levels (Yosys netlist) | FREQ-001 | Meets the target | None | REQ-ERR-003, REQ-ERR-004 |
+| DP-004 | Integrity parity trees, PARA_INTG_EN = 1 | APB input ports -> reg_cmd_intg, reg_data_intg (data) | 5 levels, mostly XOR gates, which are slower than NAND gates (Yosys netlist) | FREQ-001 | Meets the target. The codes are calculated before the registers, so that the outputs stay flip-flop outputs | None | REQ-FUNC-009, REQ-IF-003 |
 
-If the integrator needs a higher frequency, or a larger external delay on the APB side, DP-001 is the first path to fail. The remedy is a register stage on the APB inputs; it costs one more Access cycle and needs a change of REQ-PERF-001 to REQ-PERF-004.
+DP-001 is the critical path. Its 9 levels leave 0.078 ns per level, including wires and fan-out. If the real library still misses the budget, the integrator reduces the external APB delay, or a register stage is added on the APB inputs; the register stage costs one more Access cycle and changes REQ-PERF-001 to REQ-PERF-004.
 
 ## 14. RTL implementation contract
 
@@ -720,7 +720,7 @@ Assertions and coverage live outside the synthesis file list. The checkers sampl
 
 | Clock ID | Port / source object | Primary/generated and master | Period, waveform, phase / ratio | Latency / uncertainty / transition | Clock group / mode | Constraint source |
 |---|---|---|---|---|---|---|
-| CLK-CORE | i_clk_core | Primary | Set by the integrator (OI-004); the template uses 5 ns as an example | Set by the integrator; the template uses 5 percent uncertainty | One group; functional mode | `sdc/m_apb_tlul_bridge.sdc` |
+| CLK-CORE | i_clk_core | Primary | 1.667 ns (600 MHz), 50 percent duty cycle | Set by the integrator; the template uses 5 percent uncertainty | One group; functional mode | `sdc/m_apb_tlul_bridge.sdc` |
 
 #### 17.1.2 Interface timing budgets
 
@@ -732,7 +732,7 @@ Assertions and coverage live outside the synthesis file list. The checkers sampl
 
 #### 17.1.3 Timing exception inventory
 
-The longest combinational path has 12 to 13 levels of two-input gates, depending on the mapping (TEST-017, section 13.2). The integrator checks it with the real library. All other paths are single-cycle.
+The longest combinational path has 9 levels of two-input gates with a delay-driven mapping and up to 12 without it (TEST-017, section 13.2). The integrator checks it with the real library. All other paths are single-cycle.
 
 | Exception ID | Type / SDC command | From | Through | To | Value and setup/hold/min/max meaning | Mode / condition | Technical rationale |
 |---|---|---|---|---|---|---|---|
@@ -812,7 +812,7 @@ The longest combinational path has 12 to 13 levels of two-input gates, depending
 | ASM-004 | Assumption | The module is named `m_apb_tlul_bridge`; TL-UL ports use the tag `tlul` | Section 6.2 | Announced to the designer, not contested |
 | ASM-005 | Assumption | A width parameter PARA_A_USER_W is needed to declare o_tlul_a_user; it was not in the parameter list the designer approved (answer 4A). The parameter PARA_A_USER was removed on 2026-10-18 and o_tlul_a_user is driven to '0 | One extra parameter, no behavior | Confirmed by the designer, 2026-10-18; default width 1 (lowest) because the bits carry a fixed value without the integrity |
 | ASM-006 | Assumption | The real-world applications of section 1.4 are proposed by the author from the common industrial use of this kind of block and confirmed by the user | Section 1.4 only; no requirement depends on them | Confirmed by the user, 2026-11-02 |
-| ASM-008 | Assumption | Target of 200 MHz with at most 16 levels of two-input gates per stage, and 50 percent of the period outside the IP on the inputs | Section 13.1 and the example values of the SDC template | Proposed by the author, 2026-12-27; to be confirmed by the user or the integrator |
+| ASM-008 | Assumption | At 600 MHz: 50 percent of the period outside the IP on the inputs, 5 percent uncertainty, 0.05 ns setup and 0.07 ns per level of logic | Section 13.1 and the SDC template | Proposed by the author, 2026-12-27; to be confirmed with the library and the SoC budget |
 | DEC-001 | Decision | Only full-strobe writes (PSTRB = 4'b1111) and word-aligned addresses are accepted; every other write PSTRB (including 4'b0000) and every misaligned address returns PSLVERR with no TL-UL request | Partial writes are not available through this bridge. TL-UL PutPartialData is never issued | Confirmed by the designer, 2026-10-18 |
 | DEC-002 | Decision | Single outstanding request; early launch: the request is captured at the Setup edge so that channel A is valid in the first Access cycle | 3 Access cycles with a prompt device; a_valid comes from a flop | Confirmed by the designer, 2026-10-18 |
 | DEC-003 | Decision | No timeout and no drain mechanism; the SoC watchdog handles a device that never answers, or that never answers with the d_source of the request | The APB Requester waits indefinitely (ERR-006) | Confirmed by the designer, 2026-10-18 |
@@ -835,11 +835,12 @@ The longest combinational path has 12 to 13 levels of two-input gates, depending
 | DEP-002 | Dependency | A reset controller that releases the reset synchronously to i_clk_core and resets the APB Requester and the TL-UL side (fabric and device) together with the bridge, in the sequence of section 7.3; this is mandatory. REF-002 notes that TileLink 1.7.1 asks hosts to hold valid low for 100 cycles in reset; the bridge drives valid low while reset is asserted, the length is set by the SoC | REQ-RESET-001, REQ-RESET-002 | Integration |
 | DEP-003 | Dependency | The integrator counts the source bits N that the M:1 sockets between the bridge and the device add, and keeps PARA_SRC_ID below 2^(PARA_SRC_W - N) | A larger value hangs every legal access (section 8, ERR-006) | Integration |
 | TBD-001 | Closed | Layout and width of a_user | Section 9.1: tl_a_user_t of REF-007, 23 bits | Closed 2026-12-26 with DEC-017 |
-| TBD-002 | Open decision | Frequency, area and power targets depend on library and corner | Section 13 goals | Working assumption ASM-008 until the integrator decides |
+| TBD-002 | Open decision | Library and corner, and the area and power targets that depend on them; the frequency is fixed at 600 MHz | Section 13; timing is not proven without them | Needs the integrator |
 | OI-001 | Closed | OpenTitan devices that check the integrity answer a request without it with d_error | PARA_INTG_EN = 1 is required for such devices | Closed 2026-12-26 with DEC-017 |
 | OI-002 | Open item | Whether an APB master can ever issue a first Access cycle without a preceding Setup phase in the target SoC (ASM-001) | A hang would result | Integration check |
 | OI-003 | Open item | The base TileLink specification (REF-006) was not available to the author | REF-005 section references are not cross-checked | User to supply the PDF |
-| OI-004 | Open item | Clock frequency range | Sections 7.1 and 17.1.1; the SDC template uses 200 MHz as an example | Needs the integrator |
+| OI-004 | Closed | Clock frequency | 600 MHz, sections 7.1, 13.1 and 17.1.1 and the SDC template | Closed 2026-12-27 by the user |
+| OI-005 | Closed | Shorter equation of reg_a_valid for 600 MHz | DP-001 meets the target | Closed 2026-12-27: approved by the user and applied in `m_tlul_if` |
 
 ## 21. Glossary
 

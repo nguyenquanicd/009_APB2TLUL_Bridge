@@ -1,10 +1,11 @@
 # Template constraints of m_apb_tlul_bridge (specification section 17.1).
 #
-# The numbers are EXAMPLES, not targets of this IP: replace them with the values of the SoC
-# (OI-004, TBD-002). They have not been checked with a library or a timing tool.
+# The clock is the real SoC clock, 600 MHz (specification FREQ-001). The uncertainty and the external
+# delays are ASSUMPTIONS (ASM-008): replace them with the values of the SoC. No cell library was
+# available, so these constraints have not been run in a timing tool (TBD-002).
 
 # ---- values of the SoC -------------------------------------------------------------------------
-set CLK_PERIOD       5.0                          ;# ns, example: 200 MHz
+set CLK_PERIOD       1.667                        ;# ns, 600 MHz
 set CLK_UNCERTAINTY  [expr {0.05 * $CLK_PERIOD}]
 set APB_IN_MAX       [expr {0.50 * $CLK_PERIOD}]  ;# APB inputs: half of the cycle is left for the IP
 set TLUL_IN_MAX      [expr {0.50 * $CLK_PERIOD}]
