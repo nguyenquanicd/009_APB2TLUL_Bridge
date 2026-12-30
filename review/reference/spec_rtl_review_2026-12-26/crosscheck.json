@@ -1,6 +1,6 @@
 {
-  "spec": "C:/HQuan/012_MyGithub/VLSIT_OPEN_IP_CORE/009_APB2TLUL_Bridge/spec/APB2TLUL_Bridge_Design_Specification.md",
-  "rtl": "C:/AIUsage/sessions/2026-12-26_apb2tlul-review/data/rtl_inventory.json",
+  "spec": "spec/APB2TLUL_Bridge_Design_Specification.md",
+  "rtl": "work/data/rtl_inventory.json",
   "spec_ports": 32,
   "rtl_ports": 32,
   "spec_parameters": 6,

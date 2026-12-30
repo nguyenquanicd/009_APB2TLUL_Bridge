@@ -45,4 +45,4 @@ T8: 2000 random transfers, seed 7
   CROSS-03 a legal APB request becomes the matching TL-UL request              hits    1708  fails 0
 ---- assertion failures: 0, assertions never exercised: 0
 TB PASS: apb_tlul_bridge, 1708 TL-UL requests, 36 protocol assertions, ADDR_W=32 SRC_W=8 SRC_ID=0
-C:/HQuan/012_MyGithub/VLSIT_OPEN_IP_CORE/009_APB2TLUL_Bridge/verification/env/verificationtb_apb_tlul_bridge.sv:516: $finish called at 122066000 (1ps)
+verification/env/verificationtb_apb_tlul_bridge.sv:516: $finish called at 122066000 (1ps)

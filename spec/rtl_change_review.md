@@ -41,30 +41,30 @@ Renaming protocol-facing signals to silence NAM-08 would conflict with preservin
 Before editing, snapshot the current RTL using:
 
 ```powershell
-& 'C:/Users/PC/AppData/Local/Programs/Python/Python312/python.exe' `
-  'C:/Users/PC/.codex/skills/vlsit-rtl-spec-change-implementer/scripts/vlsit_rtl_change_metrics.py' `
-  snapshot 'C:/HQuan/102_MyGithub/VLSIT_RTL_Generator_AI_Model/common_rtl/009_APB2TLUL_Bridge/rtl' `
-  'C:/HQuan/rtl_snapshots/apb_tlul_port_rule_baseline_20261026'
+& 'tools/Programs/Python/Python312/python.exe' `
+  'tools/.codex/skills/vlsit-rtl-spec-change-implementer/scripts/vlsit_rtl_change_metrics.py' `
+  snapshot 'rtl' `
+  'references/rtl_snapshots/apb_tlul_port_rule_baseline_20261026'
 ```
 
 After the approved edit, run the IP's single Makefile flow with the skill-script path corrected for this checkout and use isolated output directories:
 
 ```powershell
-& 'C:/Users/PC/Tools/msys64/usr/bin/make.exe' all `
+& 'tools/Tools/msys64/usr/bin/make.exe' all `
   'SKILL=../../../VLSIT_CODEX_CLAUDE_SKILLS/.claude/skills/vlsit-rtl-generator/scripts' `
   'SANITY=verification/tests/sanity/rule_fix_20261026' `
   'BUILD=build/rule_fix_20261026' `
-  'PYTHON=C:/Users/PC/AppData/Local/Programs/Python/Python312/python.exe' `
-  'OSSCAD=C:/Tools/oss-cad-suite'
+  'PYTHON=tools/Programs/Python/Python312/python.exe' `
+  'OSSCAD=tools/oss-cad-suite'
 ```
 
 Then compute the change metric:
 
 ```powershell
-& 'C:/Users/PC/AppData/Local/Programs/Python/Python312/python.exe' `
-  'C:/Users/PC/.codex/skills/vlsit-rtl-spec-change-implementer/scripts/vlsit_rtl_change_metrics.py' `
-  compare 'C:/HQuan/rtl_snapshots/apb_tlul_port_rule_baseline_20261026' `
-  'C:/HQuan/102_MyGithub/VLSIT_RTL_Generator_AI_Model/common_rtl/009_APB2TLUL_Bridge/rtl'
+& 'tools/Programs/Python/Python312/python.exe' `
+  'tools/.codex/skills/vlsit-rtl-spec-change-implementer/scripts/vlsit_rtl_change_metrics.py' `
+  compare 'references/rtl_snapshots/apb_tlul_port_rule_baseline_20261026' `
+  'rtl'
 ```
 
 Execution results:

@@ -1,4 +1,4 @@
-C:/HQuan/012_MyGithub/VLSIT_OPEN_IP_CORE/009_APB2TLUL_Bridge/verification/env/verificationtb_apb_tlul_bridge.sv:187: error: Unknown module type: apb_tlul_protocol_assertions
+verification/env/verificationtb_apb_tlul_bridge.sv:187: error: Unknown module type: apb_tlul_protocol_assertions
 2 error(s) during elaboration.
 *** These modules were missing:
         apb_tlul_protocol_assertions referenced 1 times.

@@ -1,22 +1,22 @@
-%Warning-UNUSEDSIGNAL: C:/HQuan/012_MyGithub/VLSIT_OPEN_IP_CORE/009_APB2TLUL_Bridge/rtl\m_apb_tlul_bridge.sv:47:36: Signal is not used: 'i_apb_pprot'
+%Warning-UNUSEDSIGNAL: rtl/m_apb_tlul_bridge.sv:47:36: Signal is not used: 'i_apb_pprot'
                                                                                                                   : ... note: In instance 'm_apb_tlul_bridge'
    47 |   input  wire  [2:0]               i_apb_pprot,
       |                                    ^~~~~~~~~~~
                        ... For warning description see https://verilator.org/warn/UNUSEDSIGNAL?v=5.055
                        ... Use "/* verilator lint_off UNUSEDSIGNAL */" and lint_on around source to disable this message.
-%Warning-UNUSEDSIGNAL: C:/HQuan/012_MyGithub/VLSIT_OPEN_IP_CORE/009_APB2TLUL_Bridge/rtl\m_apb_tlul_bridge.sv:70:36: Signal is not used: 'i_tlul_d_param'
+%Warning-UNUSEDSIGNAL: rtl/m_apb_tlul_bridge.sv:70:36: Signal is not used: 'i_tlul_d_param'
                                                                                                                   : ... note: In instance 'm_apb_tlul_bridge'
    70 |   input  wire  [2:0]               i_tlul_d_param,
       |                                    ^~~~~~~~~~~~~~
-%Warning-UNUSEDSIGNAL: C:/HQuan/012_MyGithub/VLSIT_OPEN_IP_CORE/009_APB2TLUL_Bridge/rtl\m_apb_tlul_bridge.sv:71:36: Signal is not used: 'i_tlul_d_size'
+%Warning-UNUSEDSIGNAL: rtl/m_apb_tlul_bridge.sv:71:36: Signal is not used: 'i_tlul_d_size'
                                                                                                                   : ... note: In instance 'm_apb_tlul_bridge'
    71 |   input  wire  [1:0]               i_tlul_d_size,
       |                                    ^~~~~~~~~~~~~
-%Warning-UNUSEDSIGNAL: C:/HQuan/012_MyGithub/VLSIT_OPEN_IP_CORE/009_APB2TLUL_Bridge/rtl\m_apb_tlul_bridge.sv:73:36: Signal is not used: 'i_tlul_d_sink'
+%Warning-UNUSEDSIGNAL: rtl/m_apb_tlul_bridge.sv:73:36: Signal is not used: 'i_tlul_d_sink'
                                                                                                                   : ... note: In instance 'm_apb_tlul_bridge'
    73 |   input  wire  [PARA_D_SINK_W-1:0] i_tlul_d_sink,
       |                                    ^~~~~~~~~~~~~
-%Warning-UNUSEDSIGNAL: C:/HQuan/012_MyGithub/VLSIT_OPEN_IP_CORE/009_APB2TLUL_Bridge/rtl\m_apb_tlul_bridge.sv:75:36: Signal is not used: 'i_tlul_d_user'
+%Warning-UNUSEDSIGNAL: rtl/m_apb_tlul_bridge.sv:75:36: Signal is not used: 'i_tlul_d_user'
                                                                                                                   : ... note: In instance 'm_apb_tlul_bridge'
    75 |   input  wire  [PARA_D_USER_W-1:0] i_tlul_d_user,
       |                                    ^~~~~~~~~~~~~

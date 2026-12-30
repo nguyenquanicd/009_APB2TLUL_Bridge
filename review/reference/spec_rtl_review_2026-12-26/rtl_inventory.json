@@ -1,14 +1,14 @@
 {
-  "folder": "C:\\HQuan\\012_MyGithub\\VLSIT_OPEN_IP_CORE\\009_APB2TLUL_Bridge\\rtl",
+  "folder": "rtl",
   "files": [
-    "C:\\HQuan\\012_MyGithub\\VLSIT_OPEN_IP_CORE\\009_APB2TLUL_Bridge\\rtl\\m_apb_if.sv",
-    "C:\\HQuan\\012_MyGithub\\VLSIT_OPEN_IP_CORE\\009_APB2TLUL_Bridge\\rtl\\m_tlul_if.sv",
-    "C:\\HQuan\\012_MyGithub\\VLSIT_OPEN_IP_CORE\\009_APB2TLUL_Bridge\\rtl\\m_apb_tlul_bridge.sv"
+    "rtl/m_apb_if.sv",
+    "rtl/m_tlul_if.sv",
+    "rtl/m_apb_tlul_bridge.sv"
   ],
   "modules": [
     {
       "name": "m_apb_if",
-      "file": "C:\\HQuan\\012_MyGithub\\VLSIT_OPEN_IP_CORE\\009_APB2TLUL_Bridge\\rtl\\m_apb_if.sv",
+      "file": "rtl/m_apb_if.sv",
       "line": 12,
       "ports": [
         {
@@ -147,7 +147,7 @@
     },
     {
       "name": "m_tlul_if",
-      "file": "C:\\HQuan\\012_MyGithub\\VLSIT_OPEN_IP_CORE\\009_APB2TLUL_Bridge\\rtl\\m_tlul_if.sv",
+      "file": "rtl/m_tlul_if.sv",
       "line": 12,
       "ports": [
         {
@@ -363,7 +363,7 @@
     },
     {
       "name": "m_apb_tlul_bridge",
-      "file": "C:\\HQuan\\012_MyGithub\\VLSIT_OPEN_IP_CORE\\009_APB2TLUL_Bridge\\rtl\\m_apb_tlul_bridge.sv",
+      "file": "rtl/m_apb_tlul_bridge.sv",
       "line": 12,
       "ports": [
         {
