@@ -88,7 +88,7 @@ Top module / Module top: `m_apb_tlul_bridge`
 
 ### 6.1 Verification tools / Công cụ kiểm tra
 
-Versions and results / Phiên bản và kết quả: [test_results.md](verification/docs/test_results.md), 2026-12-27.
+Versions and results / Phiên bản và kết quả: [test_results.md](verification/docs/test_results.md), 2027-01-01.
 
 | Tool / Công cụ | Version / Phiên bản | Used for / Dùng cho |
 |---|---|---|
@@ -118,17 +118,17 @@ Test specification / Đặc tả kiểm tra: [APB2TLUL_Bridge_Design_Specificati
 
 | Test group / Nhóm test | Purpose / Mục đích | Tests / Số test | Pass | Fail | Evidence / Bằng chứng |
 |---|---|---|---|---|---|
-| Simulation / Mô phỏng | Five configurations, seeds 1 and 7, 39 protocol assertions / Năm cấu hình, seed 1 và 7, 39 protocol assertion | 10 | 10 | 0 | [test_results.md](verification/docs/test_results.md) |
+| Simulation / Mô phỏng | Five configurations, seeds 1 and 7, 42 protocol assertions / Năm cấu hình, seed 1 và 7, 42 protocol assertion | 10 | 10 | 0 | [test_results.md](verification/docs/test_results.md) |
 | Parameter test / Kiểm tham số | Legal and illegal parameter sets / Bộ tham số hợp lệ và không hợp lệ | 38 | 38 | 0 | [test_results.md](verification/docs/test_results.md) |
 | Structure check / Kiểm cấu trúc | Reset, clock, flip-flop outputs, synchronizer / Reset, clock, ngõ ra flip-flop, bộ đồng bộ | 5 | 5 | 0 | [test_results.md](verification/docs/test_results.md) |
-| Mutation run / Mutation | Faulty copies of the RTL that the checks must detect / Bản RTL cố ý sai mà bộ kiểm tra phải phát hiện | 43 | 43 | 0 | [test_results.md](verification/docs/test_results.md) |
+| Mutation run / Mutation | Faulty copies of the RTL that the checks must detect / Bản RTL cố ý sai mà bộ kiểm tra phải phát hiện | 45 | 45 | 0 | [test_results.md](verification/docs/test_results.md) |
 
 ### 6.4 Coverage results / Kết quả coverage
 
 | Metric / Chỉ số | Result / Kết quả | Target / Mục tiêu | Report and date / Báo cáo và ngày |
 |---|---|---|---|
-| Functional, base, intg, intg_narrow | 91 of 91 bins (100 %) | 100 % | [test_results.md](verification/docs/test_results.md), 2026-12-27 |
-| Functional, narrow, wide | 89 of 89 bins (100 %) | 100 % | [test_results.md](verification/docs/test_results.md), 2026-12-27 |
+| Functional, base, intg, intg_narrow | 93 of 93 bins (100 %) | 100 % | [test_results.md](verification/docs/test_results.md), 2027-01-01 |
+| Functional, narrow, wide | 91 of 91 bins (100 %) | 100 % | [test_results.md](verification/docs/test_results.md), 2027-01-01 |
 | Line, branch, toggle | Not available / Chưa có | Not set / Chưa đặt | Not measured by the simulation flow / Luồng mô phỏng không đo |
 
 ## 7. Documents / Tài liệu

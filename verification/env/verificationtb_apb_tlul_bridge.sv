@@ -135,7 +135,7 @@ module tb_apb_tlul_bridge #(
   );
 
   // ------------------------------------------------------------------ protocol assertions
-  // 39 assertions on the APB and TL-UL ports (see apb_tlul_protocol_assertions.sv). The four masks
+  // 42 assertions on the APB and TL-UL ports (see apb_tlul_protocol_assertions.sv). The four masks
   // switch off the checks that the test itself violates on purpose.
   reg chk_pstrb_rd = 1'b1;              // 0 while a read is driven with a non-zero PSTRB
   integer fails = 0;
@@ -479,21 +479,22 @@ module tb_apb_tlul_bridge #(
       xfer(1'b1, addr_t, 4'hF, 32'h12345678, 1'b0);
     end
 
-    // ---- T4: error, wrong opcode, and a foreign-source response before the real one, read and write
+    // ---- T4: error, wrong opcode, a foreign-source response before the real one, and error together
+    //      with a wrong opcode, read and write
     $display("T4: response errors");
     for (w = 0; w < 3; w = w + 2)
       for (r = 0; r < 3; r = r + 2)
-        for (mode = 0; mode < 3; mode = mode + 1) begin
+        for (mode = 0; mode < 4; mode = mode + 1) begin
           cfg(w, r);
-          dev_err = (mode == 0); dev_bad_op = (mode == 1); dev_bad_src = (mode == 2);
+          dev_err = (mode == 0 || mode == 3); dev_bad_op = (mode == 1 || mode == 3); dev_bad_src = (mode == 2);
           rand_addr; data_t = $random(seed);
           xfer(1'b1, addr_t, 4'hF, data_t, 1'b0);
           xfer(1'b0, addr_t, 4'h0, 32'h0, 1'b0);
         end
-    // every wrong d_opcode and every foreign d_source, read and write
+    // every wrong d_opcode, without and with d_error, and every foreign d_source, read and write
     for (k = 1; k < 8; k = k + 1)
-      for (r = 0; r < 2; r = r + 1) begin
-        cfg(0, r); dev_bad_op = 1'b1; dir_mask = k;
+      for (r = 0; r < 4; r = r + 1) begin
+        cfg(0, r[0]); dev_bad_op = 1'b1; dev_err = r[1]; dir_mask = k;
         rand_addr; data_t = $random(seed);
         xfer(1'b1, addr_t, 4'hF, data_t, 1'b0);
         xfer(1'b0, addr_t, 4'h0, 32'h0, 1'b0);
@@ -639,8 +640,8 @@ module tb_apb_tlul_bridge #(
         addr_t[1:0] = 1 + rnd(3);
         xfer(rnd(2), addr_t, 4'hF, data_t, rnd(2));
       end else begin
-        mode = rnd(3);
-        dev_err = (mode == 0); dev_bad_op = (mode == 1); dev_bad_src = (mode == 2);
+        mode = rnd(4);
+        dev_err = (mode == 0 || mode == 3); dev_bad_op = (mode == 1 || mode == 3); dev_bad_src = (mode == 2);
         xfer(rnd(2), addr_t, 4'hF, data_t, rnd(2));
       end
     end
@@ -649,8 +650,8 @@ module tb_apb_tlul_bridge #(
     chk.report;
     cov.report;
     if (fails == 0 && chk.fails == 0 && chk.vacuous == 0 && cov.unhit == 0) begin
-      $display("TB PASS: apb_tlul_bridge, %0d TL-UL requests, 39 protocol assertions, %0d coverage bins, ADDR_W=%0d SRC_W=%0d SRC_ID=%0d INTG_EN=%0d PPROT_CHK=%0d",
-               req_count, cov.total, PARA_ADDR_W, PARA_SRC_W, PARA_SRC_ID, PARA_INTG_EN, PARA_PPROT_CHK);
+      $display("TB PASS: apb_tlul_bridge, %0d TL-UL requests, %0d protocol assertions, %0d coverage bins, ADDR_W=%0d SRC_W=%0d SRC_ID=%0d INTG_EN=%0d PPROT_CHK=%0d",
+               req_count, chk.NA, cov.total, PARA_ADDR_W, PARA_SRC_W, PARA_SRC_ID, PARA_INTG_EN, PARA_PPROT_CHK);
       $finish;
     end else begin
       $fatal(1, "TB FAIL: %0d testbench check(s), %0d assertion failure(s), %0d assertion(s) never exercised, %0d coverage bin(s) not hit",

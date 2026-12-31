@@ -2,7 +2,7 @@
 // -----------------------------------------------------------------------------------------------
 // Protocol assertions for the APB4 completer port and the TL-UL host port of m_apb_tlul_bridge.
 //
-// 39 assertions. Each one is a named check with an antecedent and a consequent; the module counts how
+// 42 assertions. Each one is a named check with an antecedent and a consequent; the module counts how
 // often the antecedent was true (hits) and how often the consequent failed (fails), and reports an
 // assertion that never fired as NOT EXERCISED, so a check that proves nothing is visible.
 //
@@ -81,7 +81,7 @@ module apb_tlul_protocol_assertions #(
 );
 
   localparam [PARA_SRC_W-1:0] SRC = PARA_SRC_ID;
-  localparam NA = 39;
+  localparam NA = 42;
 
   integer hit [0:NA-1];
   integer bad [0:NA-1];
@@ -135,6 +135,10 @@ module apb_tlul_protocol_assertions #(
     nm[36] = "APB-15 no Access phase in the first cycle after reset (DEP-002)";
     nm[37] = "TL-20 BRIDGE: a_user is 0 or the right integrity (REQ-FUNC-009)";
     nm[38] = "APB-16 BRIDGE: PPROT reject: PSLVERR, no TL-UL request (REQ-ERR-006)";
+    // no completion and no change without a cause (3)
+    nm[39] = "APB-17 BRIDGE: PREADY only after a response or a rejected Setup";
+    nm[40] = "APB-18 BRIDGE: PRDATA changes only with PREADY";
+    nm[41] = "TL-21 BRIDGE: a discarded response has no effect (REQ-FUNC-007, ERR-005)";
   end
 
   // ---------------------------------------------------------------- one check
@@ -180,6 +184,8 @@ module apb_tlul_protocol_assertions #(
   reg x_valid = 1'b0, x_err = 1'b0;
   reg [31:0] x_data = 32'h0;
   reg setup_rej_q = 1'b0;
+  reg disc_q = 1'b0;                 // a response without a request or with a foreign d_source
+  reg [31:0] prdata_q = 32'h0;
   reg setup_q = 1'b0, setup_legal_q = 1'b0, setup_wr_q = 1'b0;
   reg [PARA_ADDR_W-1:0] setup_addr_q = 0;
   reg [31:0] setup_wdata_q = 32'h0;
@@ -400,15 +406,22 @@ module apb_tlul_protocol_assertions #(
               a_valid && (a_opcode === (setup_wr_q ? 3'b000 : 3'b100)) &&
               (a_address === {setup_addr_q[PARA_ADDR_W-1:2], 2'b00}) &&
               (~setup_wr_q || (a_data === setup_wdata_q)));
+
+      // ============================== nothing without a cause ==============================
+      chk(39, pready, x_valid | (setup_q & ~setup_legal_q));
+      chk(40, ~pready, prdata === prdata_q);
+      chk(41, disc_q, (pready === (setup_q & ~setup_legal_q)) & (pready | (prdata === prdata_q)) &
+                      (a_valid === ((setup_q & setup_legal_q) | (av_q & ~ar_q))));
     end
 
     // ---- update of the tracking state
     if (!rst_n) begin
-      pending = 1'b0; x_valid = 1'b0; wait_cnt = 0; setup_q = 1'b0;
+      pending = 1'b0; x_valid = 1'b0; wait_cnt = 0; setup_q = 1'b0; disc_q = 1'b0;
       psel_q = 1'b0; penable_q = 1'b0; pready_q = 1'b0; av_q = 1'b0; ar_q = 1'b0;
     end else begin
       x_valid = 1'b0;
       resp_real = resp & (pending | fire) & (d_source === (fire ? a_source : st_src));
+      disc_q = resp & ~resp_real;
       if (resp_real) begin
         exp_err = d_error | (d_opcode !== ((fire ? (a_opcode == 3'b100) : st_rd) ? 3'b001 : 3'b000));
         x_valid = 1'b1;
@@ -432,6 +445,7 @@ module apb_tlul_protocol_assertions #(
       av_q = a_valid; ar_q = a_ready; aop_q = a_opcode; asz_q = a_size; asrc_q = a_source;
       aaddr_q = a_address; amask_q = a_mask; adata_q = a_data;
     end
+    prdata_q = prdata;
     rst_q = rst_n;
     started = 1'b1;
   end

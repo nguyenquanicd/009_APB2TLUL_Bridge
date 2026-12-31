@@ -29,7 +29,7 @@ module apb_tlul_coverage #(
 );
   localparam [PARA_SRC_W-1:0] SRC = PARA_SRC_ID;
   // First bin of each group
-  localparam G1 = 0, G2 = 18, G3 = 31, G4 = 48, G5 = 54, G6 = 81, NB = 91;
+  localparam G1 = 0, G2 = 18, G3 = 33, G4 = 50, G5 = 56, G6 = 83, NB = 93;
   integer hit [0:NB-1];
   integer i, unhit = 0, total = 0;
   initial for (i = 0; i < NB; i = i + 1) hit[i] = 0;
@@ -86,8 +86,9 @@ module apb_tlul_coverage #(
         if (d_source != SRC) bin(G2 + 4 + !rd);              // COV-002: foreign source
         else begin
           if (delay < 8) bin(G3 + 9 + delay);
-          if (d_error)                            bin(G2 + 0 + !rd);
-          else if (d_opcode != (rd ? 3'd1 : 3'd0)) bin(G2 + 2 + !rd);
+          if (d_error && d_opcode != (rd ? 3'd1 : 3'd0)) bin(G2 + 13 + !rd);   // COV-002: both errors
+          else if (d_error)                              bin(G2 + 0 + !rd);
+          else if (d_opcode != (rd ? 3'd1 : 3'd0))       bin(G2 + 2 + !rd);
         end
       end
       // COV-004: orphan while idle, before the acceptance, after the response; foreign or own source
@@ -128,9 +129,9 @@ module apb_tlul_coverage #(
       group("COV-004 orphan responses", G4, G5);
       group("COV-005 back-to-back pairs", G5, G6);
       group("COV-006 PPROT filter", G6, NB);
-      $display("  error kinds seen (read/write): d_error %0d/%0d, opcode %0d/%0d, foreign source %0d/%0d, strobe -/%0d, misaligned %0d/%0d, unprivileged %0d/%0d, non-secure %0d/%0d",
+      $display("  error kinds seen (read/write): d_error %0d/%0d, opcode %0d/%0d, foreign source %0d/%0d, strobe -/%0d, misaligned %0d/%0d, unprivileged %0d/%0d, non-secure %0d/%0d, d_error with opcode %0d/%0d",
         hit[G2], hit[G2+1], hit[G2+2], hit[G2+3], hit[G2+4], hit[G2+5], hit[G2+6], hit[G2+7], hit[G2+8],
-        hit[G2+9], hit[G2+10], hit[G2+11], hit[G2+12]);
+        hit[G2+9], hit[G2+10], hit[G2+11], hit[G2+12], hit[G2+13], hit[G2+14]);
       $display("---- coverage bins hit: %0d of %0d", total - unhit, total);
     end
   endtask
