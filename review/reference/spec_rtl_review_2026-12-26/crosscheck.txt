@@ -1,3 +1,0 @@
-PORTS      spec 32, rtl 32 | PARAMETERS spec 6, rtl 6
-MISMATCHES 0
-CROSSCHECK work/data/crosscheck.json

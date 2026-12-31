@@ -1,3 +1,0 @@
-ARTEFACTS 0 in 0 kinds: 
-MISSING   lint, cdc, rdc, sdc, synthesis, verification
-SCAN      work/data/artifacts.json
