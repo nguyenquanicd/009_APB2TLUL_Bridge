@@ -321,3 +321,9 @@ Final deliverables are in `Output\apb_tlul_bridge\` / Sản phẩm cuối nằm 
 **EN:** You fixed the clock at 600 MHz (1.667 ns), which replaces the 200 MHz proposal and closes OI-004. The SDC template and sections 7.1, 13 and 17.1 were updated. About 0.70 ns is left for the input logic; the target is 10 levels, and the critical path had 11. A shorter equation for reg_a_valid gives 9 levels with the same behavior; you approved it and it is in the RTL (OI-005 closed), proven equivalent to the old RTL with Yosys for the five test configurations. No timing analysis was run, because no cell library is available.
 
 **VI:** Bạn chốt clock 600 MHz (1.667 ns), thay cho đề xuất 200 MHz và đóng OI-004. Đã cập nhật file SDC mẫu và các mục 7.1, 13, 17.1. Còn khoảng 0.70 ns cho logic ngõ vào; mục tiêu là 10 mức, đường tới hạn trước đó có 11 mức. Một công thức ngắn hơn cho reg_a_valid cho 9 mức với hành vi không đổi; bạn đã duyệt và công thức đã có trong RTL (OI-005 đóng), được Yosys chứng minh tương đương với RTL cũ ở năm cấu hình kiểm tra. Chưa chạy phân tích timing vì chưa có thư viện cell.
+
+## 2027-01-01: design choices confirmed / xác nhận lựa chọn thiết kế
+
+**EN:** You confirmed four choices that the author had made: the PPROT filter rejects unprivileged and non-secure accesses by default (DEC-018), and for the bus integrity the default is off, the response integrity in d_user is not checked and every request is marked as a data access (DEC-017). The behavior and the RTL did not change.
+
+**VI:** Bạn xác nhận bốn lựa chọn do tác giả đưa ra: bộ lọc PPROT mặc định từ chối truy cập unprivileged và non-secure (DEC-018); với bus integrity thì mặc định tắt, không kiểm integrity của response trong d_user, và mọi request đều đánh dấu là truy cập dữ liệu (DEC-017). Hành vi và RTL không đổi.
