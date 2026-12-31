@@ -483,12 +483,18 @@ Combinational equations (all inputs go to flip-flop D pins or to the next-state 
 | w_resp_err | i_tlul_d_error or (i_tlul_d_opcode differs from (reg_a_rd ? 3'b001 : 3'b000)) |
 | w_resp_rdata | (reg_a_rd and not w_resp_err) ? i_tlul_d_data : 32'h0 |
 
-| Operation ID | Inputs / preconditions | Processing semantics | Result / completion | Latency / ordering |
-|---|---|---|---|---|
-| OP-001 | APB write, PSTRB = 4'b1111, PADDR[1:0] = 2'b00 | PutFullData, size 2, mask 4'b1111, address = PADDR, data = PWDATA | AccessAck to PREADY, PRDATA = 0, PSLVERR = 0 | 3 Access cycles with a prompt device |
-| OP-002 | APB read, PADDR[1:0] = 2'b00 | Get, size 2, mask 4'b1111, address = PADDR | AccessAckData: PRDATA = d_data, PSLVERR = 0 | 3 Access cycles with a prompt device |
-| OP-003 | APB write with PSTRB other than 4'b1111, or any access with PADDR[1:0] not 2'b00 or rejected by the PPROT filter | No TL-UL request | PREADY = 1 with PSLVERR = 1, PRDATA = 0 | 1 Access cycle |
-| OP-004 | TL-UL response with d_source = PARA_SRC_ID and d_error = 1 or a wrong d_opcode | Response consumed | PREADY = 1 with PSLVERR = 1, PRDATA = 0 | As OP-001 or OP-002 |
+Each row is one observable outcome. S is the Setup cycle. A response counts only under the condition of w_resp_valid above; events that coincide are in section 10.4.
+
+| Operation / scenario ID | Feature / TOP REQ IDs | Inputs, configuration and prior DUT state | Sampled trigger / acceptance and processing | Expected changes and new values | Expected holds | Clock edge, latency and ordering | SVA applicability |
+|---|---|---|---|---|---|---|---|
+| OP-001 | FEAT-001, FEAT-003 / REQ-FUNC-001, REQ-FUNC-002, REQ-FUNC-006, REQ-IF-004, REQ-IF-005 | Write, PSTRB = 4'b1111, PADDR[1:0] = 2'b00, not rejected by the PPROT filter; All configurations; both FSMs in ENUM_ST_IDLE | Setup cycle S (i_apb_psel = 1, i_apb_penable = 0) sampled at the edge that ends S: w_req_launch = 1. The request is accepted at the edge with i_tlul_a_ready = 1. The response counts as defined for w_resp_valid | Cycle after S: o_tlul_a_valid = 1, o_tlul_a_opcode = 3'b000 (PutFullData), a_size = 2, a_mask = 4'b1111, a_source = PARA_SRC_ID, o_tlul_a_address = PADDR, o_tlul_a_data = PWDATA. After AccessAck with d_error = 0: o_apb_pready = 1, o_apb_pslverr = 0, o_apb_prdata = 0 | o_tlul_a_opcode, o_tlul_a_address and o_tlul_a_data hold until the next launch; o_apb_pready = 0 until the completion | Rising edge of i_clk_core. Setup to o_tlul_a_valid: 1 cycle. Response to o_apb_pready: 1 cycle. 3 Access cycles with a prompt device; one more for each cycle of a_ready or response delay | Required |
+| OP-002 | FEAT-002, FEAT-003 / REQ-FUNC-001, REQ-FUNC-003, REQ-FUNC-006, REQ-IF-004, REQ-IF-005 | Read, any PSTRB, PADDR[1:0] = 2'b00, not rejected by the PPROT filter; All configurations; both FSMs in ENUM_ST_IDLE | As OP-001 | Cycle after S: o_tlul_a_valid = 1, o_tlul_a_opcode = 3'b100 (Get), a_size = 2, a_mask = 4'b1111, a_source = PARA_SRC_ID, o_tlul_a_address = PADDR. After AccessAckData with d_error = 0: o_apb_pready = 1, o_apb_pslverr = 0, o_apb_prdata = i_tlul_d_data of the response | As OP-001. o_apb_prdata holds its value until the next completion. o_tlul_a_data takes i_apb_pwdata and has no meaning for a Get | As OP-001 | Required |
+| OP-003 | FEAT-004, FEAT-007 / REQ-ERR-001, REQ-ERR-002, REQ-ERR-006, REQ-IF-004 | Write with PSTRB other than 4'b1111, or any access with PADDR[1:0] not 2'b00, or any access that the PPROT filter rejects; All configurations; both FSMs in ENUM_ST_IDLE | Setup cycle S sampled at the edge that ends S: w_local_err = 1; the request is rejected | Cycle after S: o_apb_pready = 1, o_apb_pslverr = 1, o_apb_prdata = 0 | o_tlul_a_valid stays 0; channel A payload and the TL-UL FSM hold | Rising edge of i_clk_core. 1 Access cycle, no wait state | Required |
+| OP-004 | FEAT-005 / REQ-ERR-003, REQ-ERR-004, REQ-FUNC-006, REQ-IF-004 | Response with d_source = PARA_SRC_ID and with d_error = 1 or a d_opcode that does not fit the request; All configurations; a request in ENUM_ST_WAIT, or in ENUM_ST_REQ with i_tlul_a_ready = 1 | i_tlul_d_valid = 1 and o_tlul_d_ready = 1 sampled at the edge; w_resp_err = 1; the response is consumed | Next cycle: o_apb_pready = 1, o_apb_pslverr = 1, o_apb_prdata = 0; the TL-UL FSM returns to ENUM_ST_IDLE | Channel A payload holds; no retry is sent | Rising edge of i_clk_core. Response to o_apb_pready: 1 cycle; the Access phase is as long as in OP-001 or OP-002 | Required |
+| OP-005 | FEAT-001, FEAT-002 / REQ-FUNC-004, REQ-FUNC-005 | Request on channel A with i_tlul_a_ready = 0, or accepted and without a response; All configurations; APB FSM in ENUM_ST_BUSY | i_tlul_a_ready = 0 in ENUM_ST_REQ, or no response of this request in ENUM_ST_WAIT, sampled at every edge | None: both FSMs keep their state. o_tlul_a_valid goes to 0 in the cycle after the acceptance | Before the acceptance o_tlul_a_valid = 1 and every channel A field hold. o_apb_pready = 0 and o_apb_prdata hold until the completion | Rising edge of i_clk_core. No upper limit: the bridge has no timeout (DEC-003, ERR-006) | Required |
+| OP-006 | FEAT-005 / REQ-FUNC-007 | Orphan response: i_tlul_d_valid = 1 with any d_source, d_opcode and d_error; All configurations; no request accepted (TL-UL FSM in ENUM_ST_IDLE, or in ENUM_ST_REQ with i_tlul_a_ready = 0) | i_tlul_d_valid = 1 and o_tlul_d_ready = 1 sampled at the edge; w_resp_valid = 0; the response is discarded | None | Both FSMs, channel A, o_apb_pready, o_apb_pslverr and o_apb_prdata are the same as without the orphan | Rising edge of i_clk_core. The transfer in progress gets no extra cycle | Required |
+| OP-007 | FEAT-001, FEAT-002 / REQ-RESET-001, REQ-IF-006 | i_rst_n_core = 0, then released; All configurations; any state | Assertion acts at once (asynchronous); release is synchronous to i_clk_core (section 7.3) | In reset: both FSMs in ENUM_ST_IDLE; o_tlul_a_valid, o_tlul_d_ready, o_apb_pready, o_apb_pslverr, o_apb_prdata, o_tlul_a_opcode, o_tlul_a_address, o_tlul_a_data and the synchronized filter level are 0. First edge after release: o_tlul_d_ready = 1 | All other outputs keep their reset value until the first transfer | Assertion: no clock edge needed. o_tlul_d_ready rises at the first rising edge after release | Alternative: TEST-001 - the test compares every listed output at the asynchronous assertion, which a clocked property does not sample; SVA-006 covers o_tlul_d_ready in addition |
+| OP-008 | FEAT-008 / REQ-FUNC-009 | Request of OP-001 or OP-002 with PARA_INTG_EN = 1; CFG-INTG; both FSMs in ENUM_ST_IDLE | As OP-001: the check bits are loaded at the edge that ends S | Cycle after S: o_tlul_a_user[17:14] = 4'h9, [13:7] = cmd_intg, [6:0] = data_intg (section 9.1), higher bits 0 | o_tlul_a_user holds until the next launch | Rising edge of i_clk_core. Same cycle as o_tlul_a_valid; no added cycle | Required |
 
 ### 10.3 Cycle-level behavior
 
@@ -496,15 +502,15 @@ Combinational equations (all inputs go to flip-flop D pins or to the next-state 
 
 | Waveform ID | Function / operation | Scenario (success / error / corner) | Signals shown | Figure | Confirmed by user |
 |---|---|---|---|---|---|
-| WF-001 | OP-001 full-strobe write | success | APB write, channels A and D, both FSMs, PREADY | figures/apb_write_ok.svg (Figure 6-1) | 2026-10-21 |
+| WF-001 | OP-001 full-strobe write; OP-008 has the same cycles (a_user is not drawn) | success | APB write, channels A and D, both FSMs, PREADY | figures/apb_write_ok.svg (Figure 6-1) | 2026-10-21 |
 | WF-002 | OP-002 read | success | APB read, Get, read data on PRDATA | figures/apb_read_ok.svg (Figure 6-2) | 2026-10-21 |
 | WF-003 | OP-003 illegal request, local error | error | PSTRB, PREADY and PSLVERR in the first Access cycle, no channel A request | figures/apb_local_err.svg (Figure 12-2) | 2026-10-21 |
 | WF-004 | OP-004 TL-UL error response | error | d_error, PSLVERR, PRDATA = 0 | figures/apb_write_resp_err.svg (Figure 12-1) | 2026-10-21 |
-| WF-005 | OP-001 and OP-002 with channel A back pressure | corner | a_ready low, channel A stable, extended Access phase | figures/tlul_backpressure.svg (Figure 6-3) | 2026-10-21 |
+| WF-005 | OP-005: OP-001 and OP-002 with channel A back pressure | corner | a_ready low, channel A stable, extended Access phase | figures/tlul_backpressure.svg (Figure 6-3) | 2026-10-21 |
 | WF-006 | OP-001, OP-002 and OP-003 back to back with PSEL held high | corner | Setup detection by level, Setup-to-Setup interval | figures/apb_back_to_back.svg (Figure 6-4) | 2026-10-21 |
 | WF-007 | OP-001 with the response in the acceptance cycle | corner | d_valid with a_ready, 2 Access cycles | figures/apb_write_same_cycle.svg (Figure 10-1) | 2026-10-21 |
-| WF-008 | Reset and the first cycles after release | corner | rst_n, d_ready 0 then 1, outputs 0 | figures/reset_sequence.svg (Figure 10-2) | 2026-10-21 |
-| WF-009 | Orphan response discarded | corner | d_valid with no accepted request, no APB effect | figures/tlul_orphan_response.svg (Figure 10-3) | 2026-10-21 |
+| WF-008 | OP-007 reset and the first cycles after release | corner | rst_n, d_ready 0 then 1, outputs 0 | figures/reset_sequence.svg (Figure 10-2) | 2026-10-21 |
+| WF-009 | OP-006 orphan response discarded | corner | d_valid with no accepted request, no APB effect | figures/tlul_orphan_response.svg (Figure 10-3) | 2026-10-21 |
 
 Active edge: rising edge of i_clk_core. Inputs are sampled at the edge that ends a cycle; flip-flop outputs change after that edge. The table follows Figure 6-1 (write, device accepts in A1 and responds in A2).
 
@@ -533,6 +539,20 @@ Variants: a response in A1 (the cycle of acceptance) gives o_apb_pready = 1 in A
 ### 10.4 Arbitration, buffering, and throughput
 
 There is no arbitration and no buffer: one request is outstanding. The earliest next Setup phase is the cycle after PREADY, because the APB FSM is back in ENUM_ST_IDLE by then. The minimum interval between the starts of two transfers is therefore 4 cycles with a prompt device (S plus 3 Access cycles), 3 cycles with a same-cycle response, and 2 cycles for a local error. The same intervals apply when i_apb_psel stays high between transfers (REQ-FUNC-008, REQ-PERF-004): the bridge adds no idle cycle, because it needs only the PREADY cycle to return to idle.
+
+The table resolves the events that can fall into the same cycle. There is no FIFO, no counter, no register write by software and no interrupt, so no collision of those kinds exists.
+
+| Collision ID | Events and coincidence condition | State, configuration and clock edge | Priority / combined action | Final values, holds and observation cycle | Governing requirement / section | SVA applicability |
+|---|---|---|---|---|---|---|
+| COL-001 | Request accepted (i_tlul_a_ready = 1) and its response (i_tlul_d_valid = 1, d_source = PARA_SRC_ID) in the same cycle | All configurations; rising edge of i_clk_core; TL-UL FSM in ENUM_ST_REQ | Combined: the request is accepted and the response is taken; ENUM_ST_WAIT is skipped | Next cycle: o_tlul_a_valid = 0, o_apb_pready = 1 with the result of the response, TL-UL FSM in ENUM_ST_IDLE. 2 Access cycles with a prompt device | REQ-PERF-002; section 10.1 | Alternative: TEST-011 - the requirement is a cycle count of the whole transfer, which the scoreboard compares; SVA-016 checks the completion itself |
+| COL-002 | i_tlul_d_valid = 1 in the Setup cycle, or while o_tlul_a_valid = 1 and i_tlul_a_ready = 0 | All configurations; rising edge of i_clk_core; TL-UL FSM in ENUM_ST_IDLE or ENUM_ST_REQ | The response is dropped, also with d_source = PARA_SRC_ID; the launch or the waiting request goes on | The launch takes place, or channel A holds; o_apb_pready stays 0. The later response completes the transfer | REQ-FUNC-007; section 10.1 | Required |
+| COL-003 | A response with a foreign d_source while a request is accepted or waits for its response | All configurations; rising edge of i_clk_core; TL-UL FSM in ENUM_ST_REQ with i_tlul_a_ready = 1, or in ENUM_ST_WAIT | The response is dropped whatever its d_error and d_opcode are; an acceptance in the same cycle still counts | Next cycle: TL-UL FSM in ENUM_ST_WAIT, o_apb_pready = 0; o_apb_prdata holds. The own response completes the transfer | REQ-ERR-005; DEC-008; ERR-005 | Alternative: TEST-008 - the scoreboard shows that the foreign response neither ends nor changes the transfer, for every foreign d_source |
+| COL-004 | d_error = 1 and a wrong d_opcode in the same response | All configurations; rising edge of i_clk_core; request accepted, d_source = PARA_SRC_ID | Combined: w_resp_err is the OR of both; no priority is needed because the result is the same | Next cycle: o_apb_pready = 1, o_apb_pslverr = 1, o_apb_prdata = 0 | REQ-ERR-003, REQ-ERR-004; section 12 | Required |
+| COL-005 | More than one reason to reject a request: strobe, address, PPROT filter | All configurations; rising edge of i_clk_core; APB FSM in ENUM_ST_IDLE, Setup cycle | Combined: w_legal is 0 when any reason applies; no priority is needed because the result is the same | Next cycle: one completion with o_apb_pready = 1, o_apb_pslverr = 1, o_apb_prdata = 0; o_tlul_a_valid stays 0 | REQ-ERR-001, REQ-ERR-002, REQ-ERR-006; section 12 | Required |
+| COL-006 | Setup cycle of the next transfer directly after the PREADY cycle, with i_apb_psel held at 1 | All configurations; rising edge of i_clk_core; the APB FSM has left ENUM_ST_DONE and is in ENUM_ST_IDLE | Both take effect: the first transfer is complete and the new Setup cycle is sampled as usual | Cycle after the Setup cycle: o_tlul_a_valid = 1 (legal) or o_apb_pready = 1 (rejected). Setup-to-Setup interval of 4, 3 or 2 cycles as above | REQ-FUNC-008; section 13, PERF-004 for the intervals | Required |
+| COL-007 | Setup cycle while a request is outstanding | All configurations; rising edge of i_clk_core; APB FSM in ENUM_ST_BUSY or ENUM_ST_DONE | Unreachable with a Requester that follows REF-001, which stays in the Access phase until PREADY (ASM-001, SVA-011). If it happens, the bridge ignores the Setup cycle | No second request; the outstanding request goes on. Section 7.3 gives the effect of a Requester that was reset alone | REQ-FUNC-004; ASM-001 | Required |
+| COL-008 | i_ctrl_pprot_filter_en changes near a Setup cycle | All configurations; rising edge of i_clk_core; the input is asynchronous; APB FSM in ENUM_ST_IDLE | The level at the output of the synchronizer in the Setup cycle decides; a later change does not affect the transfer | A change is effective in the Setup cycle that follows two rising edges after it. When the input changes at a clock edge, silicon may need one edge more (CDC-001) | REQ-CLK-002, REQ-ERR-006; section 7.2 | Alternative: TEST-020 - the change is asynchronous, so the test moves it between clock edges and compares with a model of the synchronizer; SVA-014 checks the rejection |
+| COL-009 | i_rst_n_core = 0 during a transfer | All configurations; asynchronous assertion; any state other than idle | Reset has priority over every other event; the transfer is abandoned | All outputs of OP-007 are 0 at once. After release: no request and no completion for the abandoned transfer | REQ-RESET-002; section 7.3 | Alternative: TEST-012 - the test asserts the reset in each Access cycle and watches the outputs after the release |
 
 ### 10.5 Memories and storage
 
@@ -640,47 +660,61 @@ Block-level simulation with directed tests and constrained-random traffic (decis
 
 | Test ID | Requirements | Scenario / stimulus | Expected result | Test type | Configuration |
 |---|---|---|---|---|---|
-| TEST-001 | REQ-RESET-001, REQ-IF-006 | Assert and release reset; observe outputs | All listed outputs 0 in reset (including o_tlul_a_opcode, o_tlul_a_address, o_tlul_a_data); o_tlul_d_ready becomes 1 at the first edge after release | Directed | All |
-| TEST-002 | REQ-FUNC-001, REQ-FUNC-002, REQ-FUNC-006, REQ-PERF-001 | Aligned write with PSTRB = 4'b1111 to a prompt device | PutFullData, size 2, mask 4'b1111, address and data correct; 3 Access cycles; PRDATA = 0 | Directed | All |
-| TEST-003 | REQ-FUNC-002, REQ-FUNC-003 | Random aligned reads and writes with random data | Scoreboard matches every request and completion | Constrained random | All |
-| TEST-004 | REQ-ERR-001, REQ-PERF-003 | Write with each of the 15 PSTRB values other than 4'b1111 | No TL-UL request; PREADY and PSLVERR in the first Access cycle; PRDATA = 0 | Directed | All |
-| TEST-005 | REQ-ERR-002, REQ-PERF-003 | Reads and writes with PADDR[1:0] = 2'b01, 2'b10, 2'b11 | Same as TEST-004 | Directed | All |
-| TEST-006 | REQ-FUNC-001, REQ-FUNC-003, REQ-FUNC-006, REQ-PERF-001 | Read with random data, PSTRB = 4'b0000 and also non-zero (ignored) | Get; PRDATA equals d_data; 3 Access cycles | Directed and random | All |
-| TEST-007 | REQ-ERR-003, REQ-FUNC-006 | Response with d_error = 1 on a read and on a write | PSLVERR = 1; PRDATA = 0 | Directed | All |
-| TEST-008 | REQ-ERR-004, REQ-ERR-005 | Every wrong d_opcode (7 values); and a response with every foreign d_source (2^PARA_SRC_W - 1 values), in the acceptance cycle and while waiting, before the real response (CFG-NARROW uses PARA_SRC_ID = 1) | Wrong d_opcode: PSLVERR = 1, PRDATA = 0. Foreign d_source: no completion; the transfer then completes with the data of its own response and PSLVERR = 0 | Directed | All |
-| TEST-009 | REQ-FUNC-005 | Every combination of 0 to 8 cycles of a_ready delay and a response delay of 0 (same cycle) to 7 cycles; random delays in the same ranges | Channel A stable while valid and not ready; request accepted once; Access phase of 2 + both delays | Directed and random | All |
-| TEST-010 | REQ-FUNC-007 | d_valid pulses while idle, before acceptance, and after the response, with a foreign and with the right d_source | Orphans discarded; no APB effect; next transfer correct | Directed and random | All |
-| TEST-011 | REQ-PERF-002 | Response in the acceptance cycle | 2 Access cycles | Directed | All |
-| TEST-012 | REQ-RESET-002 | Reset during A1, A2 and A3, of a write and of a read, with the filter off and on | Both FSMs idle after release; no request and no completion for the abandoned transfer | Directed | All |
-| TEST-013 | REQ-FUNC-004, REQ-PERF-003 | Back-to-back transfers of all kinds with random idle gaps | One outstanding request; intervals as in 10.4 | Constrained random | All |
-| TEST-014 | REQ-PARAM-001 | 7 legal and 12 illegal parameter sets, with the check instantiated (Icarus Verilog) and bound (slang) | Legal sets elaborate; every illegal set is reported with its rule | Elaboration, `make param` | All |
-| TEST-015 | REQ-VER-001 | The testbench fails when an assertion fails or never fires | No checker error in any run | Self-checking | All |
-| TEST-016 | REQ-RTL-001, REQ-IF-001, REQ-IF-002, REQ-CLK-001, REQ-CLK-002 | Rule check and lint; on the Yosys netlist: one clock and one reset on every flip-flop, and the asynchronous input drives only a chain of two flip-flops. This is a structural check, not a run of a sign-off CDC tool | No error; one crossing, CDC-001 | Static, `make check lint struct` | All |
-| TEST-017 | REQ-IF-003, REQ-IF-007 | Structural check that every non-constant output is driven by a flip-flop Q pin, and that the module boundaries are as in 14.2 | No violation | Static, `make struct` | All |
-| TEST-018 | REQ-DFT-001 | Structural check of the Yosys netlist | No latch, loop, tri-state, memory or gated clock | Static, `make struct` | All |
-| TEST-019 | REQ-FUNC-008, REQ-PERF-004 | Back-to-back transfers with i_apb_psel held at 1 and only i_apb_penable changing, in every ordered pair of write, read, illegal-strobe write and misaligned access, with a prompt device, a same-cycle response and a device error; then the same with one and with several idle cycles between transfers | Every transfer completes correctly in order; Setup-to-Setup intervals as in 10.4; no TL-UL request for the illegal ones; scoreboard match | Directed and constrained random | All |
-| TEST-020 | REQ-ERR-006, REQ-CLK-002 | All 8 PPROT values, write and read, with the filter off and on; 64 changes of the control at different times, 0 to 3 cycles before a transfer; random changes during random traffic | Rejected accesses get PSLVERR in the first Access cycle and no TL-UL request; a change is effective after exactly two clock edges | Directed and random | All (PARA_PPROT_CHK = 1, 2 and 3) |
+| TEST-001 | REQ-RESET-001, REQ-IF-006 | Assert and release reset; observe outputs | All listed outputs 0 in reset (including o_tlul_a_opcode, o_tlul_a_address, o_tlul_a_data); o_tlul_d_ready becomes 1 at the first edge after release | Directed | All configurations |
+| TEST-002 | REQ-FUNC-001, REQ-FUNC-002, REQ-FUNC-006, REQ-PERF-001 | Aligned write with PSTRB = 4'b1111 to a prompt device | PutFullData, size 2, mask 4'b1111, address and data correct; 3 Access cycles; PRDATA = 0 | Directed | All configurations |
+| TEST-003 | REQ-FUNC-002, REQ-FUNC-003 | Random aligned reads and writes with random data | Scoreboard matches every request and completion | Constrained random | All configurations |
+| TEST-004 | REQ-ERR-001, REQ-PERF-003 | Write with each of the 15 PSTRB values other than 4'b1111 | No TL-UL request; PREADY and PSLVERR in the first Access cycle; PRDATA = 0 | Directed | All configurations |
+| TEST-005 | REQ-ERR-002, REQ-PERF-003 | Reads and writes with PADDR[1:0] = 2'b01, 2'b10, 2'b11 | Same as TEST-004 | Directed | All configurations |
+| TEST-006 | REQ-FUNC-001, REQ-FUNC-003, REQ-FUNC-006, REQ-PERF-001 | Read with random data, PSTRB = 4'b0000 and also non-zero (ignored) | Get; PRDATA equals d_data; 3 Access cycles | Directed and random | All configurations |
+| TEST-007 | REQ-ERR-003, REQ-FUNC-006 | Response with d_error = 1 on a read and on a write | PSLVERR = 1; PRDATA = 0 | Directed | All configurations |
+| TEST-008 | REQ-ERR-004, REQ-ERR-005 | Every wrong d_opcode (7 values); and a response with every foreign d_source (2^PARA_SRC_W - 1 values), in the acceptance cycle and while waiting, before the real response (CFG-NARROW uses PARA_SRC_ID = 1) | Wrong d_opcode: PSLVERR = 1, PRDATA = 0. Foreign d_source: no completion; the transfer then completes with the data of its own response and PSLVERR = 0 | Directed | All configurations |
+| TEST-009 | REQ-FUNC-005 | Every combination of 0 to 8 cycles of a_ready delay and a response delay of 0 (same cycle) to 7 cycles; random delays in the same ranges | Channel A stable while valid and not ready; request accepted once; Access phase of 2 + both delays | Directed and random | All configurations |
+| TEST-010 | REQ-FUNC-007 | d_valid pulses while idle, before acceptance, and after the response, with a foreign and with the right d_source | Orphans discarded; no APB effect; next transfer correct | Directed and random | All configurations |
+| TEST-011 | REQ-PERF-002 | Response in the acceptance cycle | 2 Access cycles | Directed | All configurations |
+| TEST-012 | REQ-RESET-002 | Reset during A1, A2 and A3, of a write and of a read, with the filter off and on | Both FSMs idle after release; no request and no completion for the abandoned transfer | Directed | All configurations |
+| TEST-013 | REQ-FUNC-004, REQ-PERF-003 | Back-to-back transfers of all kinds with random idle gaps | One outstanding request; intervals as in 10.4 | Constrained random | All configurations |
+| TEST-014 | REQ-PARAM-001 | 7 legal and 12 illegal parameter sets, with the check instantiated (Icarus Verilog) and bound (slang) | Legal sets elaborate; every illegal set is reported with its rule | Elaboration, `make param` | All configurations |
+| TEST-015 | REQ-VER-001 | The testbench fails when an assertion fails or never fires | No checker error in any run | Self-checking | All configurations |
+| TEST-016 | REQ-RTL-001, REQ-IF-001, REQ-IF-002, REQ-CLK-001, REQ-CLK-002 | Rule check and lint; on the Yosys netlist: one clock and one reset on every flip-flop, and the asynchronous input drives only a chain of two flip-flops. This is a structural check, not a run of a sign-off CDC tool | No error; one crossing, CDC-001 | Static, `make check lint struct` | All configurations |
+| TEST-017 | REQ-IF-003, REQ-IF-007 | Structural check that every non-constant output is driven by a flip-flop Q pin, and that the module boundaries are as in 14.2 | No violation | Static, `make struct` | All configurations |
+| TEST-018 | REQ-DFT-001 | Structural check of the Yosys netlist | No latch, loop, tri-state, memory or gated clock | Static, `make struct` | All configurations |
+| TEST-019 | REQ-FUNC-008, REQ-PERF-004 | Back-to-back transfers with i_apb_psel held at 1 and only i_apb_penable changing, in every ordered pair of write, read, illegal-strobe write and misaligned access, with a prompt device, a same-cycle response and a device error; then the same with one and with several idle cycles between transfers | Every transfer completes correctly in order; Setup-to-Setup intervals as in 10.4; no TL-UL request for the illegal ones; scoreboard match | Directed and constrained random | All configurations |
+| TEST-020 | REQ-ERR-006, REQ-CLK-002 | All 8 PPROT values, write and read, with the filter off and on; 64 changes of the control at different times, 0 to 3 cycles before a transfer; random changes during random traffic | Rejected accesses get PSLVERR in the first Access cycle and no TL-UL request; a change is effective after exactly two clock edges | Directed and random | All configurations (PARA_PPROT_CHK = 1, 2 and 3) |
 | TEST-021 | REQ-FUNC-009 | All tests with PARA_INTG_EN = 1, at PARA_ADDR_W = 32 and 16 | a_user of every request equals an independent model of the codes, built from the columns of the OpenTitan matrices | Directed and random | CFG-INTG |
-| TEST-022 | REQ-VER-001 | Faulty copies of the RTL (`verification/tests/run_mutation.py`) | The testbench or the structural check rejects every copy | Mutation run, `make mutation` | All |
+| TEST-022 | REQ-VER-001 | Faulty copies of the RTL (`verification/tests/run_mutation.py`) | The testbench or the structural check rejects every copy | Mutation run, `make mutation` | All configurations |
 
 ### 15.3 Assertions and coverage
 
+The properties are written as clocked checks in `verification/tests/verificationapb_tlul_protocol_assertions.sv`, because Icarus Verilog has no concurrent assertions; each check samples as a concurrent assertion would. The names APB-nn, TL-nn and CROSS-nn are the names of the checks in that file.
+
+| SVA ID | TOP REQ IDs and behavior / collision | Sampled trigger or invariant condition | Required or forbidden observable outcome | Response cycle or allowed window | Clock / edge and reset, disable or re-enable conditions | Modes / configurations | Checker owner / source set and acceptance criterion |
+|---|---|---|---|---|---|---|---|
+| SVA-001 | REQ-IF-004 / OP-001, OP-002, OP-003, OP-004 | o_apb_pready = 1 or o_apb_pslverr = 1 | o_apb_pready = 1 only with i_apb_psel = 1 and i_apb_penable = 1, and not in two cycles in a row; o_apb_pslverr = 1 only with o_apb_pready = 1 | Same edge; next edge for the length of one cycle | Rising edge of i_clk_core, sampled before the update of the flip-flops. Off while i_rst_n_core = 0 and at the first edge after release; on from the second edge | All configurations | `apb_tlul_protocol_assertions`, checks APB-08, APB-09 and APB-13; never fails and is exercised in every run |
+| SVA-002 | REQ-FUNC-005 / OP-005 | o_tlul_a_valid = 1 and i_tlul_a_ready = 0 | o_tlul_a_valid stays 1 and opcode, size, source, address, mask and data keep their value | Next edge | Rising edge of i_clk_core, sampled before the update of the flip-flops. Off while i_rst_n_core = 0 and at the first edge after release; on from the second edge | All configurations | `apb_tlul_protocol_assertions`, check TL-08; never fails and is exercised in every run |
+| SVA-003 | REQ-FUNC-004 / OP-005, COL-007 | Request accepted (o_tlul_a_valid = 1 and i_tlul_a_ready = 1) | No earlier request is without its response | Same edge | Rising edge of i_clk_core, sampled before the update of the flip-flops. Off while i_rst_n_core = 0 and at the first edge after release; on from the second edge | All configurations | `apb_tlul_protocol_assertions`, check TL-09; never fails and is exercised in every run |
+| SVA-004 | REQ-FUNC-002, REQ-FUNC-003 / OP-001, OP-002 | o_tlul_a_valid = 1 | Opcode PutFullData or Get, size of 4 bytes, full and contiguous mask, address aligned to the size (REF-005 legalAOpcode, sizeMatchesMask, addrSizeAligned, contigMask) | Same edge | Rising edge of i_clk_core, sampled before the update of the flip-flops. Off while i_rst_n_core = 0 and at the first edge after release; on from the second edge | All configurations | `apb_tlul_protocol_assertions`, checks TL-01, TL-03, TL-04, TL-05 and TL-18; never fails and is exercised in every run |
+| SVA-005 | REQ-IF-005 / OP-001, OP-002 | o_tlul_a_valid = 1 | a_param = 0, a_size = 2, a_mask = 4'b1111 and a_source = PARA_SRC_ID | Same edge | Rising edge of i_clk_core, sampled before the update of the flip-flops. Off while i_rst_n_core = 0 and at the first edge after release; on from the second edge | All configurations | `apb_tlul_protocol_assertions`, checks TL-02, TL-17 and TL-18; never fails and is exercised in every run |
+| SVA-006 | REQ-IF-006 / OP-007 | Every clock edge | o_tlul_d_ready = 0 in reset and 1 after release | In reset: from the second clock edge of the run. After release: from the second edge, which samples the value set by the first | Rising edge of i_clk_core; one check runs in reset, the other after it | All configurations | `apb_tlul_protocol_assertions`, checks TL-15 and TL-19; never fails and is exercised in every run |
+| SVA-007 | REQ-ERR-001, REQ-ERR-002 / OP-003, COL-005 | Setup cycle with an illegal strobe or address, or rejected by the filter | o_apb_pready = 1, o_apb_pslverr = 1, o_apb_prdata = 0 and o_tlul_a_valid = 0 | Next edge | Rising edge of i_clk_core, sampled before the update of the flip-flops. Off while i_rst_n_core = 0 and at the first edge after release; on from the second edge | All configurations | `apb_tlul_protocol_assertions`, check CROSS-02; never fails and is exercised in every run |
+| SVA-008 | REQ-FUNC-001, REQ-FUNC-002, REQ-FUNC-003 / OP-001, OP-002 | Setup cycle with a legal request | o_tlul_a_valid = 1 with the opcode, the address and, for a write, the data of the Setup cycle. o_tlul_a_valid never rises without a Setup cycle before it | Next edge | Rising edge of i_clk_core, sampled before the update of the flip-flops. Off while i_rst_n_core = 0 and at the first edge after release; on from the second edge | All configurations | `apb_tlul_protocol_assertions`, checks CROSS-03 and TL-16; never fails and is exercised in every run |
+| SVA-009 | REQ-FUNC-007 / OP-006, COL-002 | i_tlul_d_valid = 1 while no request is accepted | No completion and no request caused by the orphan; number of Access cycles, PSLVERR and read data of the transfer in progress unchanged | From the orphan to the end of the transfer; 2 cycles when idle | Rising edge of i_clk_core; no orphan is sent in reset | All configurations | Testbench checks of TEST-010 (task xfer and test T5), not a check of the assertion module; o_apb_prdata is not compared while the bus is idle; no check fails |
+| SVA-010 | REQ-FUNC-008 / COL-006 | i_apb_psel = 1 and i_apb_penable = 0, also directly after a PREADY cycle | o_tlul_a_valid = 1 (legal request) or o_apb_pready = 1 (illegal request) | Next edge | Rising edge of i_clk_core, sampled before the update of the flip-flops. Off while i_rst_n_core = 0 and at the first edge after release; on from the second edge | All configurations | `apb_tlul_protocol_assertions`, checks CROSS-02 and CROSS-03; COV-005 shows the direct sequence; never fails and is exercised in every run |
+| SVA-013 | REQ-FUNC-009 / OP-008 | o_tlul_a_valid = 1 | o_tlul_a_user = {zeros, 4'h9, cmd_intg, data_intg}, with the check bits of an independent model | Same edge | Rising edge of i_clk_core, sampled before the update of the flip-flops. Off while i_rst_n_core = 0 and at the first edge after release; on from the second edge | CFG-INTG | `apb_tlul_protocol_assertions`, check TL-20; never fails and is exercised in every run |
+| SVA-014 | REQ-ERR-006 / OP-003, COL-005, COL-008 | Setup cycle that the filter rejects | o_apb_pready = 1, o_apb_pslverr = 1, o_apb_prdata = 0 and o_tlul_a_valid = 0 | Next edge | Rising edge of i_clk_core, sampled before the update of the flip-flops. Off while i_rst_n_core = 0 and at the first edge after release; on from the second edge | All configurations | `apb_tlul_protocol_assertions`, check APB-16; never fails and is exercised in every run |
+| SVA-015 | REQ-IF-005 / OP-001, OP-002 | o_tlul_a_valid = 1 | o_tlul_a_user = 0 | Same edge | Rising edge of i_clk_core, sampled before the update of the flip-flops. Off while i_rst_n_core = 0 and at the first edge after release; on from the second edge | CFG-BASE, CFG-NARROW, CFG-WIDE | `apb_tlul_protocol_assertions`, check TL-20 with PARA_INTG_EN = 0; never fails and is exercised in every run |
+| SVA-016 | REQ-FUNC-006, REQ-ERR-003, REQ-ERR-004 / OP-001, OP-002, OP-004, COL-004 | Response with d_source = PARA_SRC_ID to an accepted request | o_apb_pready = 1; o_apb_pslverr = 1 exactly when d_error = 1 or d_opcode is wrong; o_apb_prdata = d_data for a read without error, otherwise 0 | Next edge | Rising edge of i_clk_core, sampled before the update of the flip-flops. Off while i_rst_n_core = 0 and at the first edge after release; on from the second edge | All configurations | `apb_tlul_protocol_assertions`, check CROSS-01; never fails and is exercised in every run. The present stimulus never sets d_error and a wrong d_opcode in one response (COL-004) |
+
+Two properties check the Requester, not the bridge. They belong to an assumption, so no requirement of section 3 owns them:
+
 | Property / coverage ID | Intent | Requirements | Checker / source set | Acceptance criterion |
 |---|---|---|---|---|
-| SVA-001 | o_apb_pready only with i_apb_psel and i_apb_penable, for one cycle; o_apb_pslverr only with o_apb_pready | REQ-IF-004 | Verification source set | Never fails |
-| SVA-002 | Channel A stable while o_tlul_a_valid is high and i_tlul_a_ready is low | REQ-FUNC-005 | Verification source set | Never fails |
-| SVA-003 | At most one TL-UL request outstanding | REQ-FUNC-004 | Verification source set | Never fails |
-| SVA-004 | Opcode, size, mask and address legality (REF-005 legalAOpcode, sizeMatchesMask, addrSizeAligned, contigMask) | REQ-FUNC-002, REQ-FUNC-003 | Verification source set, checks TL-01 to TL-05 (the rules of tlul_assert) | Never fails |
-| SVA-005 | a_param, a_size, a_mask and a_source constant | REQ-IF-005 | Verification source set | Never fails |
-| SVA-006 | o_tlul_d_ready is 0 in reset and 1 from the first edge after release | REQ-IF-006 | Verification source set | Never fails |
-| SVA-007 | No TL-UL request for an illegal APB request | REQ-ERR-001, REQ-ERR-002 | Verification source set | Never fails |
-| SVA-008 | o_tlul_a_valid rises in the cycle after a legal Setup phase | REQ-FUNC-001 | Verification source set | Never fails |
-| SVA-009 | An orphan response never changes o_apb_pready, o_apb_prdata or o_apb_pslverr | REQ-FUNC-007 | Verification source set | Never fails |
-| SVA-010 | A cycle with i_apb_psel = 1 and i_apb_penable = 0 while the APB FSM is idle is followed in the next cycle by o_tlul_a_valid = 1 (legal request) or by o_apb_pready = 1 (illegal request), also when the cycle directly follows a PREADY cycle | REQ-FUNC-008 | Verification source set | Never fails |
 | SVA-011 | i_apb_psel and i_apb_penable stay 1 from the first Access cycle until o_apb_pready = 1, and a Setup cycle is followed by an Access cycle (checks APB-02 and APB-03) | ASM-001, DEP-002 | Verification source set; bind it in the SoC simulation too | Never fails |
 | SVA-012 | No Access phase (i_apb_psel = 1 and i_apb_penable = 1) in the first cycle after reset release (check APB-15) | ASM-001, DEP-002 | Verification source set; bind it in the SoC simulation too | Never fails |
-| SVA-013 | a_user is 0, or equals the expected instr_type and check bits (check TL-20) | REQ-IF-005, REQ-FUNC-009 | Verification source set | Never fails |
-| SVA-014 | An access that the filter rejects gets PREADY and PSLVERR in the next cycle and no TL-UL request (check APB-16) | REQ-ERR-006 | Verification source set | Never fails |
+
+Functional coverage:
+
+| Property / coverage ID | Intent | Requirements | Checker / source set | Acceptance criterion |
+|---|---|---|---|---|
 | COV-001 | All 16 PSTRB values on writes, reads with PSTRB = 0 and non-zero | REQ-FUNC-002, REQ-ERR-001 | Verification source set | All bins hit |
 | COV-002 | Error kinds: d_error, wrong opcode, foreign source discarded, illegal strobe (write only), misaligned address, unprivileged and non-secure access rejected, on read and write | REQ-ERR-001 to REQ-ERR-006 | Verification source set | All bins hit |
 | COV-003 | a_ready wait cycles (0 to 8) and response delay (same cycle, and 1 to 7 cycles after the acceptance) | REQ-PERF-001, REQ-PERF-002 | Verification source set | All bins hit |
@@ -765,42 +799,43 @@ The longest combinational path has 9 levels of two-input gates with a delay-driv
 
 ## 19. Requirement-to-verification traceability
 
-| Requirement ID | RTL module/location | Test/property | Verification method / analysis | Configuration |
-|---|---|---|---|---|
-| REQ-FUNC-001 | m_apb_if, m_tlul_if | TEST-002, TEST-006, SVA-008 | Simulation, assertion | All |
-| REQ-FUNC-002 | m_apb_if, m_tlul_if | TEST-002, TEST-003, SVA-004, COV-001 | Simulation, assertion, coverage | All |
-| REQ-FUNC-003 | m_apb_if, m_tlul_if | TEST-003, TEST-006, SVA-004 | Simulation, assertion | All |
-| REQ-FUNC-004 | m_apb_if, m_tlul_if | TEST-013, SVA-003 | Simulation, assertion | All |
-| REQ-FUNC-005 | m_tlul_if | TEST-009, SVA-002, COV-003 | Simulation, assertion | All |
-| REQ-FUNC-006 | m_apb_if, m_tlul_if | TEST-002, TEST-006, TEST-007 | Simulation | All |
-| REQ-FUNC-007 | m_tlul_if | TEST-010, SVA-009, COV-004 | Simulation, assertion, coverage | All |
-| REQ-FUNC-008 | m_apb_if | TEST-019, SVA-010, COV-005 | Simulation, assertion, coverage | All |
-| REQ-FUNC-009 | m_tlul_intg_gen, m_tlul_if | TEST-021, SVA-013 | Simulation, assertion | CFG-INTG |
-| REQ-IF-001 | m_apb_tlul_bridge | TEST-016 | Lint, review | All |
-| REQ-IF-002 | m_apb_tlul_bridge | TEST-016 | Lint, review | All |
-| REQ-IF-003 | m_apb_if, m_tlul_if | TEST-017 | Static structural check | All |
-| REQ-IF-004 | m_apb_if | SVA-001 | Assertion, APB protocol checker | All |
-| REQ-IF-005 | m_tlul_if | SVA-005, SVA-013 | Assertion | All |
-| REQ-IF-006 | m_tlul_if | TEST-001, SVA-006 | Simulation, assertion | All |
-| REQ-IF-007 | m_apb_tlul_bridge | TEST-017 | Hierarchy review | All |
-| REQ-ERR-001 | m_apb_if | TEST-004, SVA-007, COV-001, COV-002 | Simulation, assertion, coverage | All |
-| REQ-ERR-002 | m_apb_if | TEST-005, SVA-007, COV-002 | Simulation, assertion, coverage | All |
-| REQ-ERR-003 | m_tlul_if | TEST-007, COV-002 | Simulation, coverage | All |
-| REQ-ERR-004 | m_tlul_if | TEST-008, COV-002 | Simulation, coverage | All |
-| REQ-ERR-005 | m_tlul_if | TEST-008, COV-002 | Simulation, coverage | All |
-| REQ-ERR-006 | m_apb_if | TEST-020, SVA-014, COV-002, COV-006 | Simulation, assertion, coverage | All |
-| REQ-CLK-001 | m_apb_tlul_bridge | TEST-016 | Structural CDC check | All |
-| REQ-CLK-002 | m_ctrl_sync | TEST-016, TEST-020, COV-006 | Structural CDC check, simulation | All |
-| REQ-RESET-001 | m_apb_if, m_tlul_if | TEST-001 | Reset test | All |
-| REQ-RESET-002 | m_apb_if, m_tlul_if | TEST-012 | Simulation | All |
-| REQ-PARAM-001 | m_apb_tlul_bridge | TEST-014 | Elaboration check | All |
-| REQ-PERF-001 | m_apb_if, m_tlul_if | TEST-002, TEST-006, COV-003 | Simulation | All |
-| REQ-PERF-002 | m_apb_if, m_tlul_if | TEST-011, COV-003 | Simulation | All |
-| REQ-PERF-003 | m_apb_if | TEST-004, TEST-005, TEST-013 | Simulation | All |
-| REQ-PERF-004 | m_apb_if | TEST-019, COV-005 | Simulation, coverage | All |
-| REQ-RTL-001 | All modules | TEST-016 | Lint, review | All |
-| REQ-VER-001 | Verification source set | TEST-015, TEST-022 | Self-checking run, mutation run | All |
-| REQ-DFT-001 | All modules | TEST-018 | Static rule check | All |
+| Requirement ID | RTL module/location | Test/property | Verification method / analysis | Configuration | Behavior / collision and module reference |
+|---|---|---|---|---|---|
+| REQ-FUNC-001 | m_apb_if, m_tlul_if | TEST-002, TEST-006, SVA-008 | Simulation, assertion | All configurations | OP-001, OP-002 |
+| REQ-FUNC-002 | m_apb_if, m_tlul_if | TEST-002, TEST-003, SVA-004, SVA-008, COV-001 | Simulation, assertion, coverage | All configurations | OP-001 |
+| REQ-FUNC-003 | m_apb_if, m_tlul_if | TEST-003, TEST-006, SVA-004, SVA-008 | Simulation, assertion | All configurations | OP-002 |
+| REQ-FUNC-004 | m_apb_if, m_tlul_if | TEST-013, SVA-003 | Simulation, assertion | All configurations | OP-005, COL-007 |
+| REQ-FUNC-005 | m_tlul_if | TEST-009, SVA-002, COV-003 | Simulation, assertion | All configurations | OP-005 |
+| REQ-FUNC-006 | m_apb_if, m_tlul_if | TEST-002, TEST-006, TEST-007, SVA-016 | Simulation, assertion | All configurations | OP-001, OP-002, OP-004 |
+| REQ-FUNC-007 | m_tlul_if | TEST-010, SVA-009, COV-004 | Simulation, assertion, coverage | All configurations | OP-006, COL-002 |
+| REQ-FUNC-008 | m_apb_if | TEST-019, SVA-010, COV-005 | Simulation, assertion, coverage | All configurations | COL-006 |
+| REQ-FUNC-009 | m_tlul_intg_gen, m_tlul_if | TEST-021, SVA-013 | Simulation, assertion | CFG-INTG | OP-008 |
+| REQ-IF-001 | m_apb_tlul_bridge | TEST-016 | Lint, review | All configurations | Not applicable: static or environment check |
+| REQ-IF-002 | m_apb_tlul_bridge | TEST-016 | Lint, review | All configurations | Not applicable: static or environment check |
+| REQ-IF-003 | m_apb_if, m_tlul_if | TEST-017 | Static structural check | All configurations | Not applicable: static or environment check |
+| REQ-IF-004 | m_apb_if | SVA-001 | Assertion, APB protocol checker | All configurations | OP-001, OP-002, OP-003, OP-004 |
+| REQ-IF-005 | m_tlul_if | SVA-005 | Assertion | All configurations | OP-001, OP-002 |
+| REQ-IF-005 | m_tlul_if | SVA-015 | Assertion | CFG-BASE, CFG-NARROW, CFG-WIDE | OP-001, OP-002 |
+| REQ-IF-006 | m_tlul_if | TEST-001, SVA-006 | Simulation, assertion | All configurations | OP-007 |
+| REQ-IF-007 | m_apb_tlul_bridge | TEST-017 | Hierarchy review | All configurations | Not applicable: static or environment check |
+| REQ-ERR-001 | m_apb_if | TEST-004, SVA-007, COV-001, COV-002 | Simulation, assertion, coverage | All configurations | OP-003, COL-005 |
+| REQ-ERR-002 | m_apb_if | TEST-005, SVA-007, COV-002 | Simulation, assertion, coverage | All configurations | OP-003, COL-005 |
+| REQ-ERR-003 | m_tlul_if | TEST-007, SVA-016, COV-002 | Simulation, assertion, coverage | All configurations | OP-004, COL-004 |
+| REQ-ERR-004 | m_tlul_if | TEST-008, SVA-016, COV-002 | Simulation, assertion, coverage | All configurations | OP-004, COL-004 |
+| REQ-ERR-005 | m_tlul_if | TEST-008, COV-002 | Simulation, coverage | All configurations | COL-003 |
+| REQ-ERR-006 | m_apb_if | TEST-020, SVA-014, COV-002, COV-006 | Simulation, assertion, coverage | All configurations | OP-003, COL-005, COL-008 |
+| REQ-CLK-001 | m_apb_tlul_bridge | TEST-016 | Structural CDC check | All configurations | Not applicable: static or environment check |
+| REQ-CLK-002 | m_ctrl_sync | TEST-016, TEST-020, COV-006 | Structural CDC check, simulation | All configurations | COL-008 |
+| REQ-RESET-001 | m_apb_if, m_tlul_if | TEST-001 | Reset test | All configurations | OP-007 |
+| REQ-RESET-002 | m_apb_if, m_tlul_if | TEST-012 | Simulation | All configurations | COL-009 |
+| REQ-PARAM-001 | m_apb_tlul_bridge | TEST-014 | Elaboration check | All configurations | Not applicable: static or environment check |
+| REQ-PERF-001 | m_apb_if, m_tlul_if | TEST-002, TEST-006, COV-003 | Simulation | All configurations | OP-001, OP-002 |
+| REQ-PERF-002 | m_apb_if, m_tlul_if | TEST-011, COV-003 | Simulation | All configurations | COL-001 |
+| REQ-PERF-003 | m_apb_if | TEST-004, TEST-005, TEST-013 | Simulation | All configurations | OP-003, COL-006 |
+| REQ-PERF-004 | m_apb_if | TEST-019, COV-005 | Simulation, coverage | All configurations | COL-006 |
+| REQ-RTL-001 | All modules | TEST-016 | Lint, review | All configurations | Not applicable: static or environment check |
+| REQ-VER-001 | Verification source set | TEST-015, TEST-022 | Self-checking run, mutation run | All configurations | Not applicable: static or environment check |
+| REQ-DFT-001 | All modules | TEST-018 | Static rule check | All configurations | Not applicable: static or environment check |
 
 ## 20. Assumptions, dependencies, and decisions
 
